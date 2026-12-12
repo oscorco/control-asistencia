@@ -1,8 +1,18 @@
+import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
+import { LogOut } from 'lucide-react'
+import { format } from 'date-fns'
+import { es } from 'date-fns/locale'
 import { useAppStore } from '@/context/store'
 
 export function KioskLayout() {
-  const { kioskMode, currentSite } = useAppStore()
+  const { kioskMode, currentSite, setKioskMode } = useAppStore()
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
 
   if (!kioskMode) {
     return <Outlet />
@@ -23,8 +33,23 @@ export function KioskLayout() {
               <p className="text-primary-100 text-sm">{currentSite?.name || 'Seleccione una sede'}</p>
             </div>
           </div>
-          <div className="text-right">
-            <p className="text-primary-100 text-sm" id="kiosk-datetime"></p>
+          <div className="flex items-center gap-4">
+            <div className="text-right hidden sm:block">
+              <p className="text-white font-medium leading-tight tabular-nums">
+                {format(now, 'HH:mm:ss')}
+              </p>
+              <p className="text-primary-100 text-xs first-letter:uppercase">
+                {format(now, "EEEE d 'de' MMMM", { locale: es })}
+              </p>
+            </div>
+            <button
+              onClick={() => setKioskMode(false)}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-sm font-medium transition-colors"
+              aria-label="Salir del modo kiosco"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Salir</span>
+            </button>
           </div>
         </div>
       </header>

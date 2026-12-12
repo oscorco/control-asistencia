@@ -99,10 +99,15 @@ export class AccessService {
         orderBy: { timestamp: 'desc' },
         skip: (params.page - 1) * params.pageSize,
         take: params.pageSize,
+        include: { visitor: { select: { firstName: true, lastName: true } } },
       }),
       this.prisma.accessLog.count({ where: { siteId } }),
     ])
-    return paginate(data, total, params)
+    const mapped = data.map(({ visitor, ...log }) => ({
+      ...log,
+      visitorName: visitor ? `${visitor.firstName} ${visitor.lastName}` : null,
+    }))
+    return paginate(mapped, total, params)
   }
 
   private async ensureDevice(id: string) {

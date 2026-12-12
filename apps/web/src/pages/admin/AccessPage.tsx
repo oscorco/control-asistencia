@@ -46,7 +46,7 @@ function DeviceList({ devices, onEdit, onDelete, onTest }: { devices: any[]; onE
                 </div>
                 <div>
                   <h3 className="font-semibold text-surface-900">{device.name}</h3>
-                  <p className="text-sm text-surface-500 capitalize">{device.type}</p>
+                  <p className="text-sm text-surface-500">{DEVICE_TYPES.find(t => t.value === device.type)?.label || device.type}</p>
                 </div>
               </div>
               <Badge variant={STATUS_COLORS[device.status] || 'gray'} dot>{STATUS_LABELS[device.status] || device.status}</Badge>
@@ -99,7 +99,7 @@ function AccessLogsTable({ logs, loading, page, setPage, pageSize, setPageSize, 
       <Table
         columns={[
           {key:'timestamp',header:'Fecha/Hora',render:(r:any)=><p className="text-sm text-surface-600">{new Date(r.timestamp).toLocaleString('es-CO')}</p>},
-          {key:'visitor',header:'Visitante',render:(r:any)=><p className="text-sm font-medium text-surface-900">#{r.visitorId}</p>},
+          {key:'visitor',header:'Visitante',render:(r:any)=> r.visitorName ? <p className="text-sm font-medium text-surface-900">{r.visitorName}</p> : <span className="text-sm text-surface-400">—</span>},
           {key:'device',header:'Dispositivo',render:(r:any)=><div className="flex items-center gap-2"><span className="w-4 h-4">📱</span><span className="text-sm text-surface-600">{r.deviceName}</span></div>},
           {key:'direction',header:'Dirección',render:(r:any)=><Badge variant={r.direction==='entry'?'success':'warning'} dot>{r.direction==='entry'?'Entrada':'Salida'}</Badge>},
           {key:'method',header:'Método',render:(r:any)=><Badge variant={r.method==='qr'?'primary':r.method==='rfid'?'success':r.method==='face'?'primary':'gray'}>{r.method.toUpperCase()}</Badge>},
@@ -144,7 +144,7 @@ export function AccessPage() {
 
   const filteredLogs = accessLogs.filter(l => {
     const s = logSearch.toLowerCase()
-    const matchSearch = !s || (l.deviceName || '').toLowerCase().includes(s) || (l.visitorId || '').toLowerCase().includes(s)
+    const matchSearch = !s || (l.deviceName || '').toLowerCase().includes(s) || (l.visitorName || '').toLowerCase().includes(s)
     return matchSearch && (!logDirection || l.direction === logDirection) && (!logMethod || l.method === logMethod) && (logResult === '' || String(l.success) === logResult)
   })
 

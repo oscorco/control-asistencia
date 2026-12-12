@@ -52,7 +52,7 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          'fixed lg:static inset-y-0 left-0 z-30 w-64 bg-white border-r border-surface-200 transform transition-transform duration-300 ease-in-out flex flex-col',
+          'fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-surface-200 transform transition-transform duration-300 ease-in-out flex flex-col',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
         aria-label="Navegación principal"
