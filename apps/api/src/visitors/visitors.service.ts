@@ -1,0 +1,182 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import type { Prisma } from '@prisma/client'
+import { PrismaService } from '../prisma/prisma.service'
+import { AuditService } from '../audit/audit.service'
+import { parsePage, paginate } from '../common/pagination'
+import { AuthUser } from '../common/current-user.decorator'
+import { CheckInDto } from './dto'
+
+type ListQuery = {
+  page?: string
+  pageSize?: string
+  status?: string
+  dateFrom?: string
+  dateTo?: string
+  hostId?: string
+  search?: string
+}
+
+@Injectable()
+export class VisitorsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async list(siteId: string, q: ListQuery) {
+    const params = parsePage(q.page, q.pageSize, 20)
+    const where: Prisma.VisitorWhereInput = { siteId }
+
+    if (q.status) where.status = q.status as Prisma.VisitorWhereInput['status']
+    if (q.hostId) where.hostId = q.hostId
+    if (q.dateFrom || q.dateTo) {
+      where.createdAt = {}
+      if (q.dateFrom) (where.createdAt as Prisma.DateTimeFilter).gte = new Date(`${q.dateFrom}T00:00:00.000Z`)
+      if (q.dateTo) (where.createdAt as Prisma.DateTimeFilter).lte = new Date(`${q.dateTo}T23:59:59.999Z`)
+    }
+    if (q.search) {
+      where.OR = [
+        { firstName: { contains: q.search } },
+        { lastName: { contains: q.search } },
+        { documentNumber: { contains: q.search } },
+        { company: { contains: q.search } },
+      ]
+    }
+
+    const [data, total] = await Promise.all([
+      this.prisma.visitor.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (params.page - 1) * params.pageSize,
+        take: params.pageSize,
+      }),
+      this.prisma.visitor.count({ where }),
+    ])
+    return paginate(data, total, params)
+  }
+
+  async findOne(id: string) {
+    const visitor = await this.prisma.visitor.findUnique({ where: { id } })
+    if (!visitor) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Visitante no encontrado' })
+    return visitor
+  }
+
+  async checkIn(siteId: string, dto: CheckInDto, user: AuthUser) {
+    const now = new Date()
+    const count = await this.prisma.visitor.count({ where: { siteId } })
+    const badgeNumber = `V-${String(count + 1).padStart(3, '0')}`
+
+    const base = dto.preRegistrationId
+      ? await this.fromPreRegistration(siteId, dto.preRegistrationId)
+      : await this.fromManual(siteId, dto)
+
+    const visitor = await this.prisma.visitor.create({
+      data: {
+        ...base,
+        siteId,
+        status: 'checked_in',
+        checkInAt: now,
+        badgeNumber,
+        createdBy: user.sub,
+      },
+    })
+
+    await this.prisma.accessLog.create({
+      data: {
+        visitorId: visitor.id,
+        siteId,
+        deviceName: 'Kiosco Recepción',
+        direction: 'entry',
+        method: dto.preRegistrationId ? 'qr' : 'manual',
+        success: true,
+      },
+    })
+    await this.audit.record({
+      userId: user.sub,
+      userName: user.email,
+      action: 'check_in',
+      resource: 'visitor',
+      resourceId: visitor.id,
+      details: { method: dto.preRegistrationId ? 'qr' : 'manual' },
+    })
+
+    return visitor
+  }
+
+  async checkOut(id: string, user: AuthUser) {
+    const visitor = await this.prisma.visitor.findUnique({ where: { id } })
+    if (!visitor || visitor.status !== 'checked_in') {
+      throw new BadRequestException({ code: 'INVALID_STATE', message: 'Visitante no está en estado de check-in' })
+    }
+    const updated = await this.prisma.visitor.update({
+      where: { id },
+      data: { status: 'checked_out', checkOutAt: new Date() },
+    })
+    await this.prisma.accessLog.create({
+      data: {
+        visitorId: id,
+        siteId: visitor.siteId,
+        deviceName: 'Kiosco Recepción',
+        direction: 'exit',
+        method: 'manual',
+        success: true,
+      },
+    })
+    await this.audit.record({
+      userId: user.sub,
+      userName: user.email,
+      action: 'check_out',
+      resource: 'visitor',
+      resourceId: id,
+    })
+    return updated
+  }
+
+  private async fromPreRegistration(siteId: string, preRegistrationId: string) {
+    const preReg = await this.prisma.preRegistration.findUnique({ where: { id: preRegistrationId } })
+    if (!preReg || preReg.status !== 'pending') {
+      throw new BadRequestException({ code: 'INVALID_PREREG', message: 'Pre-registro inválido o ya utilizado' })
+    }
+    await this.prisma.preRegistration.update({ where: { id: preRegistrationId }, data: { status: 'used' } })
+    return {
+      preRegistrationId,
+      firstName: preReg.visitorFirstName,
+      lastName: preReg.visitorLastName,
+      email: preReg.visitorEmail,
+      phone: preReg.visitorPhone,
+      documentType: preReg.visitorDocumentType,
+      documentNumber: preReg.visitorDocumentNumber,
+      company: preReg.visitorCompany,
+      position: preReg.visitorPosition,
+      purpose: preReg.purpose,
+      hostId: preReg.hostId,
+      hostName: preReg.hostName,
+      hostEmail: preReg.hostEmail,
+      expectedAt: preReg.expectedAt,
+      qrCode: preReg.qrCode,
+    }
+  }
+
+  private async fromManual(siteId: string, dto: CheckInDto) {
+    if (!dto.firstName || !dto.lastName || !dto.documentNumber || !dto.purpose || !dto.hostId) {
+      throw new BadRequestException({ code: 'VALIDATION', message: 'Faltan datos obligatorios del visitante' })
+    }
+    const host = await this.prisma.user.findUnique({ where: { id: dto.hostId } })
+    if (!host) throw new BadRequestException({ code: 'INVALID_HOST', message: 'Anfitrión no válido' })
+    return {
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      email: dto.email || null,
+      phone: dto.phone || null,
+      documentType: dto.documentType ?? 'CC',
+      documentNumber: dto.documentNumber,
+      company: dto.company || null,
+      position: dto.position || null,
+      purpose: dto.purpose,
+      hostId: host.id,
+      hostName: host.name,
+      hostEmail: host.email,
+      qrCode: dto.qrCode || `MAN-${Date.now()}`,
+    }
+  }
+}

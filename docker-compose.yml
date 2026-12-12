@@ -1,0 +1,42 @@
+services:
+  mysql:
+    image: mysql:8
+    container_name: visitapp-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: visitapp
+      MYSQL_USER: visitapp
+      MYSQL_PASSWORD: visitapp
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - '3306:3306'
+    volumes:
+      - visitapp_mysql:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-proot']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: visitapp-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql://visitapp:visitapp@mysql:3306/visitapp
+      PORT: 4000
+      WEB_ORIGIN: http://localhost:3000
+      JWT_ACCESS_SECRET: dev_access_secret_change_me
+      JWT_REFRESH_SECRET: dev_refresh_secret_change_me
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+    ports:
+      - '4000:4000'
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  visitapp_mysql:

@@ -1,0 +1,256 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  receptionist
+  security
+  host
+  viewer
+}
+
+enum VisitorStatus {
+  pre_registered
+  checked_in
+  checked_out
+  expired
+  cancelled
+  denied
+}
+
+enum PreRegistrationStatus {
+  pending
+  used
+  expired
+  cancelled
+}
+
+enum DocumentType {
+  CC
+  CE
+  PA
+  NIT
+  TI
+}
+
+enum DeviceType {
+  gate
+  door
+  turnstile
+  kiosk
+}
+
+enum DeviceStatus {
+  online
+  offline
+  error
+}
+
+enum AccessDirection {
+  entry
+  exit
+}
+
+enum AccessMethod {
+  qr
+  rfid
+  manual
+  face
+}
+
+enum NotificationStatus {
+  pending
+  sent
+  failed
+}
+
+enum NotificationType {
+  visitor_arrived
+  visitor_departed
+  visitor_overdue
+  pre_registration_created
+  pre_registration_reminder
+  access_denied
+  system_alert
+}
+
+model Site {
+  id                   String   @id @default(cuid())
+  name                 String
+  address              String
+  city                 String
+  timezone             String
+  accessControlEnabled Boolean  @default(true)
+  settings             Json
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  users            User[]            @relation("UserSites")
+  visitors         Visitor[]
+  preRegistrations PreRegistration[]
+  devices          AccessDevice[]
+  accessLogs       AccessLog[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  role         UserRole
+  passwordHash String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sites          Site[]            @relation("UserSites")
+  hostedVisitors Visitor[]         @relation("VisitorHost")
+  hostedPreRegs  PreRegistration[] @relation("PreRegHost")
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+}
+
+model Visitor {
+  id                String        @id @default(cuid())
+  preRegistrationId String?
+  siteId            String
+  firstName         String
+  lastName          String
+  email             String?
+  phone             String?
+  documentType      DocumentType
+  documentNumber    String
+  photoUrl          String?
+  company           String?
+  position          String?
+  purpose           String        @db.Text
+  hostId            String
+  hostName          String
+  hostEmail         String
+  status            VisitorStatus @default(checked_in)
+  checkInAt         DateTime?
+  checkOutAt        DateTime?
+  expectedAt        DateTime?
+  badgeNumber       String?
+  qrCode            String?
+  notes             String?       @db.Text
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  createdBy         String
+
+  site            Site             @relation(fields: [siteId], references: [id])
+  host            User             @relation("VisitorHost", fields: [hostId], references: [id])
+  preRegistration PreRegistration? @relation(fields: [preRegistrationId], references: [id])
+  accessLogs      AccessLog[]
+
+  @@index([siteId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PreRegistration {
+  id                    String                @id @default(cuid())
+  siteId                String
+  visitorFirstName      String
+  visitorLastName       String
+  visitorEmail          String?
+  visitorPhone          String?
+  visitorDocumentType   DocumentType
+  visitorDocumentNumber String
+  visitorCompany        String?
+  visitorPosition       String?
+  purpose               String                @db.Text
+  hostId                String
+  hostName              String
+  hostEmail             String
+  expectedAt            DateTime
+  expiresAt             DateTime
+  status                PreRegistrationStatus @default(pending)
+  qrCode                String                @unique
+  notes                 String?               @db.Text
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  createdBy             String
+
+  site     Site      @relation(fields: [siteId], references: [id])
+  host     User      @relation("PreRegHost", fields: [hostId], references: [id])
+  visitors Visitor[]
+
+  @@index([siteId])
+  @@index([status])
+}
+
+model AccessDevice {
+  id         String       @id @default(cuid())
+  siteId     String
+  name       String
+  type       DeviceType
+  location   String
+  ipAddress  String?
+  status     DeviceStatus @default(offline)
+  lastSeenAt DateTime     @default(now())
+  config     Json
+
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@index([siteId])
+}
+
+model AccessLog {
+  id           String          @id @default(cuid())
+  visitorId    String?
+  siteId       String
+  deviceId     String?
+  deviceName   String
+  direction    AccessDirection
+  method       AccessMethod
+  timestamp    DateTime        @default(now())
+  success      Boolean         @default(true)
+  errorMessage String?
+
+  site    Site     @relation(fields: [siteId], references: [id])
+  visitor Visitor? @relation(fields: [visitorId], references: [id])
+
+  @@index([siteId])
+  @@index([timestamp])
+}
+
+model Notification {
+  id             String             @id @default(cuid())
+  type           NotificationType
+  recipientId    String
+  recipientEmail String
+  subject        String
+  message        String             @db.Text
+  status         NotificationStatus @default(pending)
+  sentAt         DateTime?
+  metadata       Json?
+
+  recipient User @relation(fields: [recipientId], references: [id])
+
+  @@index([recipientId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  userName   String
+  action     String
+  resource   String
+  resourceId String
+  details    Json
+  ipAddress  String
+  userAgent  String   @db.Text
+  timestamp  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([resource])
+  @@index([timestamp])
+}

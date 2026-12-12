@@ -1,3 +1,6 @@
+// Tipos de dominio compartidos entre el frontend (apps/web) y el backend (apps/api).
+// Son sólo tipos (se borran en compilación), por lo que no hay dependencia de runtime.
+
 export type Site = {
   id: string;
   name: string;
@@ -200,4 +203,20 @@ export type ApiResponse<T> = {
     message: string;
     details?: Record<string, unknown>;
   };
+};
+
+// Contratos de autenticación (Fase 1).
+export type AuthTokens = {
+  accessToken: string;
+  refreshToken: string;
+};
+
+export type LoginRequest = {
+  email: string;
+  password: string;
+};
+
+export type AuthSession = {
+  user: User;
+  tokens: AuthTokens;
 };
