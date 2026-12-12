@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Table, Pagination } from '@/components/ui/Table'
-import { Modal } from '@/components/ui/Modal'
+import { Modal, ConfirmDialog } from '@/components/ui/Modal'
 import { toast } from 'sonner'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -135,6 +135,8 @@ export function AccessPage() {
   const [logDirection, setLogDirection] = useState('')
   const [logMethod, setLogMethod] = useState('')
   const [logResult, setLogResult] = useState('')
+  const [deviceToDelete, setDeviceToDelete] = useState<any | null>(null)
+  const [deletingDevice, setDeletingDevice] = useState(false)
 
   const filteredDevices = devices.filter(d => {
     const s = deviceSearch.toLowerCase()
@@ -174,13 +176,17 @@ export function AccessPage() {
     } catch { toast.error('Error guardando dispositivo') }
   }
 
-  const deleteDevice = async (id: string) => {
-    if (!window.confirm('¿Eliminar este dispositivo? Esta acción no se puede deshacer.')) return
+  const deleteDevice = (id: string) => setDeviceToDelete(devices.find((d: any) => d.id === id) || { id })
+
+  const confirmDeleteDevice = async () => {
+    if (!deviceToDelete) return
+    setDeletingDevice(true)
     try {
-      const res = await api.deleteDevice(id)
+      const res = await api.deleteDevice(deviceToDelete.id)
       if (res.success) { toast.success('Dispositivo eliminado'); loadDevices() }
       else toast.error(res.error?.message || 'Error al eliminar')
     } catch { toast.error('Error al eliminar dispositivo') }
+    finally { setDeletingDevice(false); setDeviceToDelete(null) }
   }
 
   const testConnection = async (device: any) => {
@@ -229,6 +235,7 @@ export function AccessPage() {
           <AccessLogsTable logs={filteredLogs} loading={logsLoading} page={page} setPage={setPage} pageSize={pageSize} setPageSize={setPageSize} totalPages={totalPages} totalItems={totalItems} />
         </Card>
       )}
+      <ConfirmDialog isOpen={!!deviceToDelete} onClose={() => setDeviceToDelete(null)} onConfirm={confirmDeleteDevice} title="Eliminar dispositivo" message={`¿Eliminar "${deviceToDelete?.name || 'este dispositivo'}"? Esta acción no se puede deshacer.`} confirmText="Eliminar" variant="danger" loading={deletingDevice} />
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Switch } from '@/components/ui/Switch'
+import { ConfirmDialog } from '@/components/ui/Modal'
 import { toast } from 'sonner'
 import { cn } from '@/utils/cn'
 
@@ -238,6 +239,8 @@ export function SettingsPage() {
   const { currentSite, setCurrentSite, sites, setSites } = useAppStore()
   const [activeSection, setActiveSection] = useState('general')
   const [saving, setSaving] = useState(false)
+  const [confirmDeleteSite, setConfirmDeleteSite] = useState(false)
+  const [deletingSite, setDeletingSite] = useState(false)
 
   const form = useForm<any>({
     resolver: zodResolver(z.object({
@@ -279,17 +282,24 @@ export function SettingsPage() {
     } catch { toast.error('Error guardando') } finally { setSaving(false) }
   }
 
-  const handleDeleteSite = async () => {
+  const handleDeleteSite = () => setConfirmDeleteSite(true)
+
+  const doDeleteSite = async () => {
     if (!currentSite) return
-    if (!window.confirm(`¿Eliminar la sede "${currentSite.name}"? Esta acción no se puede deshacer.`)) return
-    const res = await api.deleteSite(currentSite.id)
-    if (res.success) {
-      const remaining = sites.filter(s => s.id !== currentSite.id)
-      setSites(remaining)
-      setCurrentSite(remaining[0] || null)
-      toast.success('Sede eliminada')
-    } else {
-      toast.error(res.error?.message || 'No se pudo eliminar la sede')
+    setDeletingSite(true)
+    try {
+      const res = await api.deleteSite(currentSite.id)
+      if (res.success) {
+        const remaining = sites.filter(s => s.id !== currentSite.id)
+        setSites(remaining)
+        setCurrentSite(remaining[0] || null)
+        toast.success('Sede eliminada')
+      } else {
+        toast.error(res.error?.message || 'No se pudo eliminar la sede')
+      }
+    } finally {
+      setDeletingSite(false)
+      setConfirmDeleteSite(false)
     }
   }
 
@@ -309,6 +319,7 @@ export function SettingsPage() {
           </form>
         </div>
       </div>
+      <ConfirmDialog isOpen={confirmDeleteSite} onClose={() => setConfirmDeleteSite(false)} onConfirm={doDeleteSite} title="Eliminar sede" message={`¿Eliminar la sede "${currentSite?.name || ''}"? Esta acción no se puede deshacer.`} confirmText="Eliminar" variant="danger" loading={deletingSite} />
     </div>
   )
 }

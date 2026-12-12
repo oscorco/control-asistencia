@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Table, Pagination } from '@/components/ui/Table'
-import { Modal } from '@/components/ui/Modal'
+import { Modal, ConfirmDialog } from '@/components/ui/Modal'
 import { toast } from 'sonner'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -60,6 +60,8 @@ export function VisitorsPage() {
   const [totalItems, setTotalItems] = useState(0)
   const [filters, setFilters] = useState({ search: '', status: '' as VisitorStatus | '', dateFrom: '', dateTo: '' })
   const [showModal, setShowModal] = useState(false)
+  const [visitorToDelete, setVisitorToDelete] = useState<any | null>(null)
+  const [deletingVisitor, setDeletingVisitor] = useState(false)
   const [editingVisitor, setEditingVisitor] = useState<any | null>(null)
 
   const formMethods = useForm<VisitorForm>({
@@ -152,13 +154,17 @@ export function VisitorsPage() {
     } catch (error) { toast.error('Error al registrar salida') }
   }
 
-  const handleDelete = async (visitor: any) => {
-    if (!window.confirm(`¿Eliminar a ${visitor.firstName} ${visitor.lastName}? Esta acción no se puede deshacer.`)) return
+  const handleDelete = (visitor: any) => setVisitorToDelete(visitor)
+
+  const confirmDelete = async () => {
+    if (!visitorToDelete) return
+    setDeletingVisitor(true)
     try {
-      const res = await api.deleteVisitor(visitor.id)
+      const res = await api.deleteVisitor(visitorToDelete.id)
       if (res.success) { toast.success('Visitante eliminado'); loadVisitors() }
       else toast.error(res.error?.message || 'Error al eliminar')
     } catch (error) { toast.error('Error al eliminar visitante') }
+    finally { setDeletingVisitor(false); setVisitorToDelete(null) }
   }
 
   const exportData = async () => {
@@ -276,6 +282,7 @@ export function VisitorsPage() {
           </div>
         </form>
       </Modal>
+      <ConfirmDialog isOpen={!!visitorToDelete} onClose={() => setVisitorToDelete(null)} onConfirm={confirmDelete} title="Eliminar visitante" message={`¿Eliminar a ${visitorToDelete?.firstName || ''} ${visitorToDelete?.lastName || ''}? Esta acción no se puede deshacer.`} confirmText="Eliminar" variant="danger" loading={deletingVisitor} />
     </div>
   )
 }
