@@ -116,7 +116,7 @@ services:
   seed:
     image: node:20
     working_dir: /repo
-    command: sh -c "npm run db:seed --workspace apps/api"
+    command: sh -c "npm run seed --workspace apps/api"
     environment:
       DATABASE_URL: mysql://visitapp:visitapp@mysql:3306/visitapp
       SEED_PASSWORD: ${SEED_PASSWORD:-Password123!}
