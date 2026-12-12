@@ -1,6 +1,7 @@
 # Build desde la raíz del monorepo:  docker build -f apps/api/Dockerfile .
-FROM node:20-alpine AS build
+FROM node:20-bookworm-slim AS build
 WORKDIR /repo
+RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 
 # Manifiestos primero (mejor cache de capas).
 COPY package.json package-lock.json ./
@@ -16,9 +17,10 @@ RUN npm run build --workspace packages/shared
 RUN npm --workspace @visitapp/api run prisma:generate
 RUN npm run build --workspace apps/api
 
-FROM node:20-alpine AS runtime
+FROM node:20-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 
 # Artefactos de producción.
 COPY --from=build /repo/node_modules /app/node_modules

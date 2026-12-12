@@ -1,0 +1,140 @@
+# Entorno de DESARROLLO completo con hot-reload, pensado para un host Docker
+# (p. ej. una VM/LXC en Proxmox) que clona el repo por git.
+#
+#   cp .env.dev.example .env   # y define DEV_HOST con la IP/hostname del Proxmox
+#   docker compose -f docker-compose.dev.yml up -d
+#   docker compose -f docker-compose.dev.yml run --rm seed   # una sola vez
+#
+# El código del repo se monta en los contenedores (bind-mount): editar en el
+# host (o hacer `git pull`) recarga la API (nest --watch) y la web (vite HMR).
+# node_modules vive en volúmenes para no mezclar binarios nativos host/contenedor.
+
+services:
+  mysql:
+    image: mysql:8
+    container_name: visitapp-mysql-dev
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: visitapp
+      MYSQL_USER: visitapp
+      MYSQL_PASSWORD: visitapp
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - '3306:3306'
+    volumes:
+      - visitapp_mysql_dev:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-proot']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Instala dependencias, compila el paquete compartido y genera el cliente Prisma.
+  installer:
+    image: node:20
+    working_dir: /repo
+    command: sh -c "npm install && npm run build --workspace packages/shared && npm --workspace @visitapp/api run prisma:generate"
+    volumes:
+      - .:/repo
+      - repo_node_modules:/repo/node_modules
+      - web_node_modules:/repo/apps/web/node_modules
+      - api_node_modules:/repo/apps/api/node_modules
+      - shared_node_modules:/repo/packages/shared/node_modules
+    restart: 'no'
+
+  # Sincroniza el esquema a MySQL (db push: ideal para desarrollo, sin migraciones).
+  migrate:
+    image: node:20
+    working_dir: /repo
+    command: sh -c "npm --workspace @visitapp/api run db:push"
+    environment:
+      DATABASE_URL: mysql://visitapp:visitapp@mysql:3306/visitapp
+    volumes:
+      - .:/repo
+      - repo_node_modules:/repo/node_modules
+      - api_node_modules:/repo/apps/api/node_modules
+      - shared_node_modules:/repo/packages/shared/node_modules
+    depends_on:
+      mysql:
+        condition: service_healthy
+      installer:
+        condition: service_completed_successfully
+    restart: 'no'
+
+  api:
+    image: node:20
+    container_name: visitapp-api-dev
+    working_dir: /repo
+    command: sh -c "npm run dev:api"
+    environment:
+      DATABASE_URL: mysql://visitapp:visitapp@mysql:3306/visitapp
+      PORT: '4000'
+      # El navegador llama a la API en la IP del Proxmox; CORS debe permitir ese origen.
+      WEB_ORIGIN: http://${DEV_HOST:-localhost}:3000,http://localhost:3000
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_change_me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me}
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+    ports:
+      - '4000:4000'
+    volumes:
+      - .:/repo
+      - repo_node_modules:/repo/node_modules
+      - api_node_modules:/repo/apps/api/node_modules
+      - shared_node_modules:/repo/packages/shared/node_modules
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    image: node:20
+    container_name: visitapp-web-dev
+    working_dir: /repo
+    command: sh -c "npm run dev:web"
+    environment:
+      WEB_PORT: '3000'
+      VITE_OPEN: 'false'
+      # Clave: el bundle del navegador llama a esta URL, resuelta desde tu laptop.
+      VITE_API_URL: http://${DEV_HOST:-localhost}:4000
+      # Pon 'true' si el hot-reload no detecta cambios (p. ej. carpeta en red).
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-false}
+    ports:
+      - '3000:3000'
+    volumes:
+      - .:/repo
+      - repo_node_modules:/repo/node_modules
+      - web_node_modules:/repo/apps/web/node_modules
+      - shared_node_modules:/repo/packages/shared/node_modules
+    depends_on:
+      installer:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Carga datos de ejemplo. No arranca solo (perfil 'seed'):
+  #   docker compose -f docker-compose.dev.yml run --rm seed
+  seed:
+    image: node:20
+    working_dir: /repo
+    command: sh -c "npm run db:seed --workspace apps/api"
+    environment:
+      DATABASE_URL: mysql://visitapp:visitapp@mysql:3306/visitapp
+      SEED_PASSWORD: ${SEED_PASSWORD:-Password123!}
+    volumes:
+      - .:/repo
+      - repo_node_modules:/repo/node_modules
+      - api_node_modules:/repo/apps/api/node_modules
+      - shared_node_modules:/repo/packages/shared/node_modules
+    depends_on:
+      mysql:
+        condition: service_healthy
+    profiles:
+      - seed
+    restart: 'no'
+
+volumes:
+  visitapp_mysql_dev:
+  repo_node_modules:
+  web_node_modules:
+  api_node_modules:
+  shared_node_modules:

@@ -15,7 +15,12 @@
     "format": "prettier --write \"{apps,packages}/**/src/**/*.{ts,tsx,css}\"",
     "db:up": "docker compose up -d mysql",
     "db:migrate": "npm run prisma:migrate --workspace apps/api",
-    "db:seed": "npm run seed --workspace apps/api"
+    "db:seed": "npm run seed --workspace apps/api",
+    "dev:up": "docker compose -f docker-compose.dev.yml up -d",
+    "dev:down": "docker compose -f docker-compose.dev.yml down",
+    "dev:logs": "docker compose -f docker-compose.dev.yml logs -f api web",
+    "dev:seed": "docker compose -f docker-compose.dev.yml run --rm seed",
+    "dev:rebuild": "docker compose -f docker-compose.dev.yml up -d --force-recreate installer migrate"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^6.21.0",
