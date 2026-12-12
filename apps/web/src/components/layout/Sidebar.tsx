@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Users,
@@ -25,8 +25,14 @@ const navigation = [
 ]
 
 export function Sidebar() {
-  const { sidebarOpen, toggleSidebar, currentSite, sites, setCurrentSite, kioskMode, setKioskMode } = useAppStore()
+  const { sidebarOpen, toggleSidebar, currentSite, sites, setCurrentSite, kioskMode, setKioskMode, logout } = useAppStore()
   const location = useLocation()
+  const navigate = useNavigate()
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
 
   const handleSiteChange = (siteId: string) => {
     const site = sites.find(s => s.id === siteId)
@@ -133,7 +139,7 @@ export function Sidebar() {
         </div>
 
         <div className="p-4 border-t border-surface-200">
-          <Button variant="ghost" fullWidth onClick={() => {}} className="justify-start text-surface-600 hover:text-danger-600">
+          <Button variant="ghost" fullWidth onClick={handleLogout} className="justify-start text-surface-600 hover:text-danger-600">
             <LogOut className="w-5 h-5 mr-2" aria-hidden="true" />
             Cerrar sesión
           </Button>

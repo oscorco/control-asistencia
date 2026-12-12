@@ -1,4 +1,4 @@
-import { IsIn, IsISO8601, IsOptional, IsString, MinLength } from 'class-validator'
+import { IsIn, IsOptional, IsString, MinLength } from 'class-validator'
 import type { DocumentType } from '@visitapp/shared'
 
 const DOC_TYPES = ['CC', 'CE', 'PA', 'NIT', 'TI']
@@ -14,7 +14,8 @@ export class CreatePreRegistrationDto {
   @IsOptional() @IsString() visitorPosition?: string
   @IsString() @MinLength(5) purpose!: string
   @IsString() hostId!: string
-  @IsISO8601() expectedAt!: string
-  @IsOptional() @IsISO8601() expiresAt?: string
+  // Llega como datetime-local ("yyyy-MM-ddTHH:mm"); el servicio lo normaliza con new Date().
+  @IsString() expectedAt!: string
+  @IsOptional() @IsString() expiresAt?: string
   @IsOptional() @IsString() notes?: string
 }

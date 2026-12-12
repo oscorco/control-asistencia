@@ -59,7 +59,7 @@ Usuarios sembrados (contraseña `Password123!`):
 ## Estado
 
 - **Fase 0** ✅ Base estabilizada (lint, prettier, git, fixes de kiosco/dashboard).
-- **Fase 1** 🚧 Backend Node/MySQL: esquema, auth JWT + roles, módulos de
+- **Fase 1** ✅ Backend Node/MySQL: esquema, auth JWT + roles, módulos de
   sedes, usuarios, visitantes, pre-registros, accesos, estadísticas y auditoría.
-  Pendiente: conectar el frontend (`apps/web/src/services/api.ts`) a la API y
-  pantalla de login.
+  Frontend conectado por HTTP (`apps/web/src/services/api.ts`), con pantalla de
+  login, refresh de token y cierre de sesión.

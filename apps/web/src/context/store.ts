@@ -5,6 +5,8 @@ import type { Site, User, Visitor, PreRegistration, AccessDevice, Notification }
 interface AppState {
   currentSite: Site | null
   currentUser: User | null
+  accessToken: string | null
+  refreshToken: string | null
   sites: Site[]
   visitors: Visitor[]
   preRegistrations: PreRegistration[]
@@ -16,6 +18,9 @@ interface AppState {
 
   setCurrentSite: (site: Site | null) => void
   setCurrentUser: (user: User | null) => void
+  setAuth: (user: User, accessToken: string, refreshToken: string) => void
+  setTokens: (accessToken: string, refreshToken: string) => void
+  logout: () => void
   setSites: (sites: Site[]) => void
   setVisitors: (visitors: Visitor[]) => void
   addVisitor: (visitor: Visitor) => void
@@ -38,6 +43,8 @@ interface AppState {
 const initialState = {
   currentSite: null,
   currentUser: null,
+  accessToken: null,
+  refreshToken: null,
   sites: [],
   visitors: [],
   preRegistrations: [],
@@ -55,6 +62,9 @@ export const useAppStore = create<AppState>()(
 
       setCurrentSite: (site) => set({ currentSite: site }),
       setCurrentUser: (user) => set({ currentUser: user }),
+      setAuth: (user, accessToken, refreshToken) => set({ currentUser: user, accessToken, refreshToken }),
+      setTokens: (accessToken, refreshToken) => set({ accessToken, refreshToken }),
+      logout: () => set({ currentUser: null, accessToken: null, refreshToken: null, currentSite: null, kioskMode: false }),
       setSites: (sites) => set({ sites }),
       setVisitors: (visitors) => set({ visitors }),
       addVisitor: (visitor) => set((state) => ({ visitors: [visitor, ...state.visitors] })),
@@ -86,6 +96,8 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         currentSite: state.currentSite,
         currentUser: state.currentUser,
+        accessToken: state.accessToken,
+        refreshToken: state.refreshToken,
         sidebarOpen: state.sidebarOpen,
         kioskMode: state.kioskMode,
         language: state.language,
