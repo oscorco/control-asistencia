@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common'
 import { VisitorsService } from './visitors.service'
-import { CheckInDto } from './dto'
+import { CheckInDto, UpdateVisitorDto } from './dto'
 import { Roles } from '../common/roles.decorator'
 import { CurrentUser, AuthUser } from '../common/current-user.decorator'
 
@@ -37,5 +37,17 @@ export class VisitorsController {
   @Roles('admin', 'receptionist', 'security')
   checkOut(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.visitors.checkOut(id, user)
+  }
+
+  @Patch('visitors/:id')
+  @Roles('admin', 'receptionist')
+  update(@Param('id') id: string, @Body() dto: UpdateVisitorDto, @CurrentUser() user: AuthUser) {
+    return this.visitors.update(id, dto, user)
+  }
+
+  @Delete('visitors/:id')
+  @Roles('admin')
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.visitors.remove(id, user)
   }
 }

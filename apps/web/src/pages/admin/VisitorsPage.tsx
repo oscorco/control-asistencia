@@ -99,17 +99,48 @@ export function VisitorsPage() {
   const handleDateChange = (field: 'dateFrom' | 'dateTo', value: string) => { setFilters(p => ({ ...p, [field]: value })); setPage(1) }
 
   const openCreateModal = () => { formMethods.reset({ documentType: 'CC' }); setEditingVisitor(null); setShowModal(true) }
-  const openEditModal = (visitor: any) => { formMethods.reset({ ...visitor, documentType: visitor.documentType }); setEditingVisitor(visitor); setShowModal(true) }
+  const openEditModal = (visitor: any) => {
+    formMethods.reset({
+      firstName: visitor.firstName ?? '',
+      lastName: visitor.lastName ?? '',
+      email: visitor.email ?? '',
+      phone: visitor.phone ?? '',
+      documentType: visitor.documentType ?? 'CC',
+      documentNumber: visitor.documentNumber ?? '',
+      company: visitor.company ?? '',
+      position: visitor.position ?? '',
+      purpose: visitor.purpose ?? '',
+      hostId: visitor.hostId ?? '',
+    })
+    setEditingVisitor(visitor)
+    setShowModal(true)
+  }
 
   const handleSubmit = async (data: VisitorForm) => {
     if (!currentSite) return
     try {
-      if (editingVisitor) { toast.success('Visitante actualizado') }
-      else {
+      if (editingVisitor) {
+        const res = await api.updateVisitor(editingVisitor.id, {
+          firstName: data.firstName,
+          lastName: data.lastName,
+          email: data.email || undefined,
+          phone: data.phone || undefined,
+          documentType: data.documentType as DocumentType,
+          documentNumber: data.documentNumber,
+          company: data.company || undefined,
+          position: data.position || undefined,
+          purpose: data.purpose,
+          hostId: data.hostId,
+        })
+        if (res.success) { toast.success('Visitante actualizado'); loadVisitors() }
+        else { toast.error(res.error?.message || 'Error al actualizar'); return }
+      } else {
         const res = await api.checkInVisitor(currentSite.id, { ...data, preRegistrationId: undefined, qrCode: `MAN-${Date.now()}`, documentType: data.documentType as DocumentType })
         if (res.success) { toast.success('Visitante registrado'); loadVisitors() }
+        else { toast.error(res.error?.message || 'Error al registrar'); return }
       }
       setShowModal(false)
+      setEditingVisitor(null)
     } catch (error) { toast.error('Error al guardar visitante') }
   }
 
@@ -119,6 +150,15 @@ export function VisitorsPage() {
       const res = await api.checkOutVisitor(visitorId, currentSite.id)
       if (res.success) { toast.success(`${res.data.firstName} ${res.data.lastName} ha salido`); loadVisitors() }
     } catch (error) { toast.error('Error al registrar salida') }
+  }
+
+  const handleDelete = async (visitor: any) => {
+    if (!window.confirm(`¿Eliminar a ${visitor.firstName} ${visitor.lastName}? Esta acción no se puede deshacer.`)) return
+    try {
+      const res = await api.deleteVisitor(visitor.id)
+      if (res.success) { toast.success('Visitante eliminado'); loadVisitors() }
+      else toast.error(res.error?.message || 'Error al eliminar')
+    } catch (error) { toast.error('Error al eliminar visitante') }
   }
 
   const exportData = async () => {
@@ -172,7 +212,7 @@ export function VisitorsPage() {
             }},
             { key: 'times', header: 'Horarios', render: (row: any) => <div className="text-sm"><p className="text-surface-600">Entrada: {row.checkInAt ? format(new Date(row.checkInAt), 'HH:mm', { locale: es }) : '-'}</p><p className="text-surface-600">Salida: {row.checkOutAt ? format(new Date(row.checkOutAt), 'HH:mm', { locale: es }) : '-'}</p></div> },
             { key: 'created', header: 'Registrado', render: (row: any) => <p className="text-sm text-surface-500">{format(new Date(row.createdAt), 'dd/MM/yyyy HH:mm', { locale: es })}</p> },
-            { key: 'actions', header: 'Acciones', render: (row: any) => <div className="flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => openEditModal(row)} aria-label={`Ver ${row.firstName} ${row.lastName}`}><Eye className="w-4 h-4" aria-hidden="true" /></Button><Button variant="ghost" size="sm" onClick={() => openEditModal(row)} aria-label={`Editar ${row.firstName} ${row.lastName}`}><Edit className="w-4 h-4" aria-hidden="true" /></Button>{row.status === 'checked_in' && <Button variant="ghost" size="sm" onClick={() => handleCheckOut(row.id)} className="text-warning-600 hover:text-warning-700" aria-label={`Registrar salida de ${row.firstName} ${row.lastName}`}><LogOut className="w-4 h-4" aria-hidden="true" /></Button>}<Button variant="ghost" size="sm" onClick={() => {}} className="text-danger-600 hover:text-danger-700" aria-label={`Eliminar ${row.firstName} ${row.lastName}`}><Trash2 className="w-4 h-4" aria-hidden="true" /></Button></div> },
+            { key: 'actions', header: 'Acciones', render: (row: any) => <div className="flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => openEditModal(row)} aria-label={`Ver ${row.firstName} ${row.lastName}`}><Eye className="w-4 h-4" aria-hidden="true" /></Button><Button variant="ghost" size="sm" onClick={() => openEditModal(row)} aria-label={`Editar ${row.firstName} ${row.lastName}`}><Edit className="w-4 h-4" aria-hidden="true" /></Button>{row.status === 'checked_in' && <Button variant="ghost" size="sm" onClick={() => handleCheckOut(row.id)} className="text-warning-600 hover:text-warning-700" aria-label={`Registrar salida de ${row.firstName} ${row.lastName}`}><LogOut className="w-4 h-4" aria-hidden="true" /></Button>}<Button variant="ghost" size="sm" onClick={() => handleDelete(row)} className="text-danger-600 hover:text-danger-700" aria-label={`Eliminar ${row.firstName} ${row.lastName}`}><Trash2 className="w-4 h-4" aria-hidden="true" /></Button></div> },
           ]}
           data={visitors}
           keyExtractor={(row: any) => row.id}

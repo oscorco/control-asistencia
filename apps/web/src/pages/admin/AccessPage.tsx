@@ -20,6 +20,8 @@ const deviceSchema = z.object({ name: z.string().min(2), type: z.string().min(1)
 type DeviceForm = z.infer<typeof deviceSchema>
 const DEVICE_TYPES = [ {value:'turnstile',label:'Torniquete'},{value:'door',label:'Puerta Controlada'},{value:'kiosk',label:'Kiosco'},{value:'gate',label:'Portón'} ]
 const STATUS_COLORS:Record<string,any>={online:'success',offline:'danger',error:'warning'}
+const STATUS_LABELS:Record<string,string>={online:'En línea',offline:'Fuera de línea',error:'Error'}
+const STATUS_ICON_BG:Record<string,string>={online:'bg-success-100 text-success-600',offline:'bg-surface-100 text-surface-400',error:'bg-warning-100 text-warning-600'}
 
 function DeviceList({ devices, onEdit, onDelete, onTest }: { devices: any[]; onEdit: (d: any) => void; onDelete: (id: string) => void; onTest: (d: any) => void }) {
   if (devices.length === 0) {
@@ -38,25 +40,25 @@ function DeviceList({ devices, onEdit, onDelete, onTest }: { devices: any[]; onE
           <div className="p-6">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-success-100 text-success-600">
-                  <RotateCcw className="w-5 h-5" />
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${STATUS_ICON_BG[device.status] || STATUS_ICON_BG.offline}`}>
+                  <Cpu className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="font-semibold text-surface-900">{device.name}</h3>
                   <p className="text-sm text-surface-500 capitalize">{device.type}</p>
                 </div>
               </div>
-              <Badge variant="success" dot>En línea</Badge>
+              <Badge variant={STATUS_COLORS[device.status] || 'gray'} dot>{STATUS_LABELS[device.status] || device.status}</Badge>
             </div>
             <div className="space-y-2 text-sm text-surface-600 mb-4">
               <p className="flex items-center gap-2"><DoorOpen className="w-4 h-4" /> {device.location}</p>
               {device.ipAddress && <p className="flex items-center gap-2"><Wifi className="w-4 h-4" /> {device.ipAddress}</p>}
-              <p className="flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>Última vez: 11/12/2024 11:30</p>
+              <p className="flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>Última vez: {device.lastSeenAt ? format(new Date(device.lastSeenAt), 'dd/MM/yyyy HH:mm', { locale: es }) : '-'}</p>
             </div>
             <div className="flex gap-2">
-              <Button variant="ghost" size="sm" className="flex-1"><RotateCcw className="w-4 h-4 mr-1" />Probar</Button>
-              <Button variant="ghost" size="sm"><Edit className="w-4 h-4" /></Button>
-              <Button variant="ghost" size="sm" className="text-danger-600 hover:text-danger-700"><Trash2 className="w-4 h-4" /></Button>
+              <Button variant="ghost" size="sm" className="flex-1" onClick={() => onTest(device)}><RotateCcw className="w-4 h-4 mr-1" />Probar</Button>
+              <Button variant="ghost" size="sm" onClick={() => onEdit(device)} aria-label={`Editar ${device.name}`}><Edit className="w-4 h-4" /></Button>
+              <Button variant="ghost" size="sm" className="text-danger-600 hover:text-danger-700" onClick={() => onDelete(device.id)} aria-label={`Eliminar ${device.name}`}><Trash2 className="w-4 h-4" /></Button>
             </div>
           </div>
         </Card>
@@ -137,9 +139,39 @@ export function AccessPage() {
   const openCreateModal = () => { deviceForm.reset({ type: 'kiosk', config: {} }); setEditingDevice(null); setShowDeviceModal(true) }
   const openEditModal = (device: any) => { deviceForm.reset({ ...device }); setEditingDevice(device); setShowDeviceModal(true) }
 
-  const handleSubmit = async (data: any) => { if (!currentSite) return; try { toast.success(editingDevice ? 'Dispositivo actualizado' : 'Dispositivo creado'); loadDevices(); setShowDeviceModal(false) } catch { toast.error('Error guardando') } }
-  const deleteDevice = async (id: string) => { toast.success('Dispositivo eliminado'); loadDevices() }
-  const testConnection = async (device: any) => { toast.info(`Probando ${device.name}...`); setTimeout(() => { const ok = Math.random() > 0.3; if (ok) toast.success(`${device.name}: Conexión ok`); else toast.error(`${device.name}: Error`); loadDevices() }, 1500) }
+  const handleSubmit = async (data: any) => {
+    if (!currentSite) return
+    try {
+      const payload = { name: data.name, type: data.type, location: data.location, ipAddress: data.ipAddress || undefined, config: data.config ?? {} }
+      const res = editingDevice
+        ? await api.updateDevice(editingDevice.id, payload)
+        : await api.createDevice(currentSite.id, payload)
+      if (res.success) {
+        toast.success(editingDevice ? 'Dispositivo actualizado' : 'Dispositivo creado')
+        loadDevices()
+        setShowDeviceModal(false)
+        setEditingDevice(null)
+      } else toast.error(res.error?.message || 'Error guardando')
+    } catch { toast.error('Error guardando dispositivo') }
+  }
+
+  const deleteDevice = async (id: string) => {
+    if (!window.confirm('¿Eliminar este dispositivo? Esta acción no se puede deshacer.')) return
+    try {
+      const res = await api.deleteDevice(id)
+      if (res.success) { toast.success('Dispositivo eliminado'); loadDevices() }
+      else toast.error(res.error?.message || 'Error al eliminar')
+    } catch { toast.error('Error al eliminar dispositivo') }
+  }
+
+  const testConnection = async (device: any) => {
+    const t = toast.loading(`Probando ${device.name}...`)
+    try {
+      const res = await api.testDevice(device.id)
+      if (res.success && res.data) { toast.success(`${device.name}: en línea`, { id: t }); loadDevices() }
+      else toast.error(`${device.name}: sin respuesta`, { id: t })
+    } catch { toast.error(`${device.name}: error de conexión`, { id: t }) }
+  }
 
   if (!currentSite) return <div className="flex flex-col items-center justify-center h-64 text-center"><h2 className="text-2xl font-bold text-surface-900 mb-2">Seleccione una sede</h2><p className="text-surface-500">Use el menú lateral</p></div>
 

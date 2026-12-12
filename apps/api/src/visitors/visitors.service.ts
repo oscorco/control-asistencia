@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { AuditService } from '../audit/audit.service'
 import { parsePage, paginate } from '../common/pagination'
 import { AuthUser } from '../common/current-user.decorator'
-import { CheckInDto } from './dto'
+import { CheckInDto, UpdateVisitorDto } from './dto'
 
 type ListQuery = {
   page?: string
@@ -130,6 +130,57 @@ export class VisitorsService {
       resourceId: id,
     })
     return updated
+  }
+
+  async update(id: string, dto: UpdateVisitorDto, user: AuthUser) {
+    const visitor = await this.prisma.visitor.findUnique({ where: { id } })
+    if (!visitor) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Visitante no encontrado' })
+
+    const data: Prisma.VisitorUpdateInput = {}
+    if (dto.firstName !== undefined) data.firstName = dto.firstName
+    if (dto.lastName !== undefined) data.lastName = dto.lastName
+    if (dto.email !== undefined) data.email = dto.email || null
+    if (dto.phone !== undefined) data.phone = dto.phone || null
+    if (dto.documentType !== undefined) data.documentType = dto.documentType
+    if (dto.documentNumber !== undefined) data.documentNumber = dto.documentNumber
+    if (dto.company !== undefined) data.company = dto.company || null
+    if (dto.position !== undefined) data.position = dto.position || null
+    if (dto.purpose !== undefined) data.purpose = dto.purpose
+    if (dto.notes !== undefined) data.notes = dto.notes || null
+    if (dto.hostId !== undefined && dto.hostId !== visitor.hostId) {
+      const host = await this.prisma.user.findUnique({ where: { id: dto.hostId } })
+      if (!host) throw new BadRequestException({ code: 'INVALID_HOST', message: 'Anfitrión no válido' })
+      data.host = { connect: { id: host.id } }
+      data.hostName = host.name
+      data.hostEmail = host.email
+    }
+
+    const updated = await this.prisma.visitor.update({ where: { id }, data })
+    await this.audit.record({
+      userId: user.sub,
+      userName: user.email,
+      action: 'update',
+      resource: 'visitor',
+      resourceId: id,
+    })
+    return updated
+  }
+
+  async remove(id: string, user: AuthUser) {
+    const visitor = await this.prisma.visitor.findUnique({ where: { id } })
+    if (!visitor) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Visitante no encontrado' })
+    // Preserva el historial de accesos desvinculando al visitante antes de borrarlo.
+    await this.prisma.accessLog.updateMany({ where: { visitorId: id }, data: { visitorId: null } })
+    await this.prisma.visitor.delete({ where: { id } })
+    await this.audit.record({
+      userId: user.sub,
+      userName: user.email,
+      action: 'delete',
+      resource: 'visitor',
+      resourceId: id,
+      details: { name: `${visitor.firstName} ${visitor.lastName}` },
+    })
+    return { id }
   }
 
   private async fromPreRegistration(siteId: string, preRegistrationId: string) {

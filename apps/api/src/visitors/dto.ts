@@ -17,3 +17,17 @@ export class CheckInDto {
   @IsOptional() @IsString() purpose?: string
   @IsOptional() @IsString() hostId?: string
 }
+
+export class UpdateVisitorDto {
+  @IsOptional() @IsString() firstName?: string
+  @IsOptional() @IsString() lastName?: string
+  @IsOptional() @IsString() email?: string
+  @IsOptional() @IsString() phone?: string
+  @IsOptional() @IsIn(DOC_TYPES) documentType?: DocumentType
+  @IsOptional() @IsString() documentNumber?: string
+  @IsOptional() @IsString() company?: string
+  @IsOptional() @IsString() position?: string
+  @IsOptional() @IsString() purpose?: string
+  @IsOptional() @IsString() hostId?: string
+  @IsOptional() @IsString() notes?: string
+}

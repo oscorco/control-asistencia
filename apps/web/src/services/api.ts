@@ -85,6 +85,14 @@ export const api = {
     return http<Visitor>(`/visitors/${visitorId}/check-out`, { method: 'POST' })
   },
 
+  async updateVisitor(id: string, data: Partial<Visitor>): Promise<ApiResponse<Visitor>> {
+    return http<Visitor>(`/visitors/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
+  },
+
+  async deleteVisitor(id: string): Promise<ApiResponse<{ id: string }>> {
+    return http<{ id: string }>(`/visitors/${id}`, { method: 'DELETE' })
+  },
+
   // --- Pre-registros ---
   async getPreRegistrations(
     siteId: string,
@@ -118,6 +126,22 @@ export const api = {
 
   async getDevices(siteId: string): Promise<ApiResponse<AccessDevice[]>> {
     return http<AccessDevice[]>(`/sites/${siteId}/devices`)
+  },
+
+  async createDevice(siteId: string, data: Partial<AccessDevice>): Promise<ApiResponse<AccessDevice>> {
+    return http<AccessDevice>(`/sites/${siteId}/devices`, { method: 'POST', body: JSON.stringify(data) })
+  },
+
+  async updateDevice(id: string, data: Partial<AccessDevice>): Promise<ApiResponse<AccessDevice>> {
+    return http<AccessDevice>(`/devices/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
+  },
+
+  async deleteDevice(id: string): Promise<ApiResponse<{ id: string }>> {
+    return http<{ id: string }>(`/devices/${id}`, { method: 'DELETE' })
+  },
+
+  async testDevice(id: string): Promise<ApiResponse<AccessDevice>> {
+    return http<AccessDevice>(`/devices/${id}/test`, { method: 'POST' })
   },
 
   // Notificaciones: endpoint pendiente en el backend; de momento sin datos.
