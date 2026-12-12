@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { Prisma } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { AuditService } from '../audit/audit.service'
+import { NotificationsService } from '../notifications/notifications.service'
 import { parsePage, paginate } from '../common/pagination'
 import { AuthUser } from '../common/current-user.decorator'
 import { CheckInDto, UpdateVisitorDto } from './dto'
@@ -21,6 +22,7 @@ export class VisitorsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async list(siteId: string, q: ListQuery) {
@@ -100,6 +102,19 @@ export class VisitorsService {
       details: { method: dto.preRegistrationId ? 'qr' : 'manual' },
     })
 
+    const site = await this.prisma.site.findUnique({ where: { id: siteId } })
+    const settings = (site?.settings ?? {}) as Record<string, unknown>
+    if (settings.notifyHostOnArrival) {
+      await this.notifications.notify({
+        type: 'visitor_arrived',
+        recipientId: visitor.hostId,
+        recipientEmail: visitor.hostEmail,
+        subject: `${visitor.firstName} ${visitor.lastName} ha llegado`,
+        message: `${visitor.firstName} ${visitor.lastName}${visitor.company ? ` (${visitor.company})` : ''} ingresó. Motivo: ${visitor.purpose}.`,
+        metadata: { visitorId: visitor.id, badgeNumber: visitor.badgeNumber },
+      })
+    }
+
     return visitor
   }
 
@@ -129,6 +144,20 @@ export class VisitorsService {
       resource: 'visitor',
       resourceId: id,
     })
+
+    const site = await this.prisma.site.findUnique({ where: { id: visitor.siteId } })
+    const settings = (site?.settings ?? {}) as Record<string, unknown>
+    if (settings.notifyHostOnDeparture) {
+      await this.notifications.notify({
+        type: 'visitor_departed',
+        recipientId: visitor.hostId,
+        recipientEmail: visitor.hostEmail,
+        subject: `${visitor.firstName} ${visitor.lastName} ha salido`,
+        message: `${visitor.firstName} ${visitor.lastName} registró su salida.`,
+        metadata: { visitorId: id },
+      })
+    }
+
     return updated
   }
 

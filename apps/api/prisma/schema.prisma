@@ -231,11 +231,13 @@ model Notification {
   message        String             @db.Text
   status         NotificationStatus @default(pending)
   sentAt         DateTime?
+  createdAt      DateTime           @default(now())
   metadata       Json?
 
   recipient User @relation(fields: [recipientId], references: [id])
 
   @@index([recipientId])
+  @@index([createdAt])
 }
 
 model AuditLog {

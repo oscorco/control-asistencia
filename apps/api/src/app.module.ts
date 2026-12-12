@@ -10,6 +10,7 @@ import { VisitorsModule } from './visitors/visitors.module'
 import { PreRegistrationsModule } from './preregistrations/preregistrations.module'
 import { AccessModule } from './access/access.module'
 import { StatsModule } from './stats/stats.module'
+import { NotificationsModule } from './notifications/notifications.module'
 import { HealthController } from './health.controller'
 import { JwtAuthGuard } from './auth/jwt-auth.guard'
 import { RolesGuard } from './auth/roles.guard'
@@ -26,6 +27,7 @@ import { RolesGuard } from './auth/roles.guard'
     PreRegistrationsModule,
     AccessModule,
     StatsModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [

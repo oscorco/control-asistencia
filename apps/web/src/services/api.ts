@@ -38,6 +38,14 @@ export const api = {
     return http<Site>(`/sites/${id}`)
   },
 
+  async updateSite(id: string, data: Partial<Site>): Promise<ApiResponse<Site>> {
+    return http<Site>(`/sites/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
+  },
+
+  async deleteSite(id: string): Promise<ApiResponse<{ id: string }>> {
+    return http<{ id: string }>(`/sites/${id}`, { method: 'DELETE' })
+  },
+
   // --- Usuarios ---
   async getUsers(siteId?: string): Promise<ApiResponse<User[]>> {
     return http<User[]>(`/users${qs({ siteId })}`)
@@ -111,6 +119,10 @@ export const api = {
     })
   },
 
+  async updatePreRegistration(id: string, data: Partial<PreRegistration>): Promise<ApiResponse<PreRegistration>> {
+    return http<PreRegistration>(`/preregistrations/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
+  },
+
   async cancelPreRegistration(id: string): Promise<ApiResponse<void>> {
     return http<void>(`/preregistrations/${id}`, { method: 'DELETE' })
   },
@@ -144,9 +156,12 @@ export const api = {
     return http<AccessDevice>(`/devices/${id}/test`, { method: 'POST' })
   },
 
-  // Notificaciones: endpoint pendiente en el backend; de momento sin datos.
-  async getNotifications(_userId: string, _unreadOnly = false): Promise<ApiResponse<Notification[]>> {
-    return { success: true, data: [] }
+  async getNotifications(): Promise<ApiResponse<Notification[]>> {
+    return http<Notification[]>('/notifications')
+  },
+
+  async markNotificationRead(id: string): Promise<ApiResponse<Notification>> {
+    return http<Notification>(`/notifications/${id}/read`, { method: 'POST' })
   },
 
   // --- Reportes / estadísticas ---

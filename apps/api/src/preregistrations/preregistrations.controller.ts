@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common'
 import { PreRegistrationsService } from './preregistrations.service'
-import { CreatePreRegistrationDto } from './dto'
+import { CreatePreRegistrationDto, UpdatePreRegistrationDto } from './dto'
 import { Roles } from '../common/roles.decorator'
 import { CurrentUser, AuthUser } from '../common/current-user.decorator'
 
@@ -25,6 +25,12 @@ export class PreRegistrationsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.preRegs.create(siteId, dto, user)
+  }
+
+  @Patch('preregistrations/:id')
+  @Roles('admin', 'receptionist', 'host')
+  update(@Param('id') id: string, @Body() dto: UpdatePreRegistrationDto, @CurrentUser() user: AuthUser) {
+    return this.preRegs.update(id, dto, user)
   }
 
   @Delete('preregistrations/:id')

@@ -19,3 +19,19 @@ export class CreatePreRegistrationDto {
   @IsOptional() @IsString() expiresAt?: string
   @IsOptional() @IsString() notes?: string
 }
+
+export class UpdatePreRegistrationDto {
+  @IsOptional() @IsString() @MinLength(2) visitorFirstName?: string
+  @IsOptional() @IsString() @MinLength(2) visitorLastName?: string
+  @IsOptional() @IsString() visitorEmail?: string
+  @IsOptional() @IsString() visitorPhone?: string
+  @IsOptional() @IsIn(DOC_TYPES) visitorDocumentType?: DocumentType
+  @IsOptional() @IsString() visitorDocumentNumber?: string
+  @IsOptional() @IsString() visitorCompany?: string
+  @IsOptional() @IsString() visitorPosition?: string
+  @IsOptional() @IsString() @MinLength(5) purpose?: string
+  @IsOptional() @IsString() hostId?: string
+  @IsOptional() @IsString() expectedAt?: string
+  @IsOptional() @IsString() expiresAt?: string
+  @IsOptional() @IsString() notes?: string
+}

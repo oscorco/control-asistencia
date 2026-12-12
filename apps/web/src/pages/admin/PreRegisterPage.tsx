@@ -133,18 +133,70 @@ export function PreRegisterPage() {
 
   const openEditModal = (preReg: any) => {
     formMethods.reset({
-      ...preReg,
+      visitorFirstName: preReg.visitorFirstName ?? '',
+      visitorLastName: preReg.visitorLastName ?? '',
+      visitorEmail: preReg.visitorEmail ?? '',
+      visitorPhone: preReg.visitorPhone ?? '',
+      visitorDocumentType: preReg.visitorDocumentType ?? 'CC',
+      visitorDocumentNumber: preReg.visitorDocumentNumber ?? '',
+      visitorCompany: preReg.visitorCompany ?? '',
+      visitorPosition: preReg.visitorPosition ?? '',
+      purpose: preReg.purpose ?? '',
+      hostId: preReg.hostId ?? '',
+      notes: preReg.notes ?? '',
       expectedAt: format(new Date(preReg.expectedAt), "yyyy-MM-dd'T'HH:mm"),
     })
     setEditingPreReg(preReg)
     setShowModal(true)
   }
 
+  const exportData = () => {
+    if (preRegs.length === 0) { toast.error('No hay datos para exportar'); return }
+    const rows = [
+      ['Nombre', 'Documento', 'Empresa', 'Anfitrión', 'Motivo', 'Esperada', 'Expira', 'Estado', 'QR'],
+      ...preRegs.map((p: any) => [
+        `${p.visitorFirstName} ${p.visitorLastName}`,
+        `${p.visitorDocumentType} ${p.visitorDocumentNumber}`,
+        p.visitorCompany || '',
+        p.hostName,
+        p.purpose,
+        formatDateTime(p.expectedAt),
+        formatDateTime(p.expiresAt),
+        p.status,
+        p.qrCode,
+      ]),
+    ]
+    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `preregistros-${currentSite?.name}-${format(new Date(), 'yyyy-MM-dd')}.csv`
+    link.click()
+    toast.success('Exportación completada')
+  }
+
   const handleSubmit = async (data: PreRegForm) => {
     if (!currentSite) return
     try {
       if (editingPreReg) {
-        toast.success('Pre-registro actualizado')
+        const expiresAt = new Date(new Date(data.expectedAt).getTime() + 8 * 60 * 60 * 1000).toISOString()
+        const res = await api.updatePreRegistration(editingPreReg.id, {
+          visitorFirstName: data.visitorFirstName,
+          visitorLastName: data.visitorLastName,
+          visitorEmail: data.visitorEmail || undefined,
+          visitorPhone: data.visitorPhone || undefined,
+          visitorDocumentType: data.visitorDocumentType as DocumentType,
+          visitorDocumentNumber: data.visitorDocumentNumber,
+          visitorCompany: data.visitorCompany || undefined,
+          visitorPosition: data.visitorPosition || undefined,
+          purpose: data.purpose,
+          hostId: data.hostId,
+          expectedAt: data.expectedAt,
+          expiresAt,
+          notes: data.notes || undefined,
+        })
+        if (res.success) { toast.success('Pre-registro actualizado'); loadPreRegs() }
+        else { toast.error(res.error?.message || 'Error al actualizar'); return }
       } else {
         const expiresAt = new Date(new Date(data.expectedAt).getTime() + 8 * 60 * 60 * 1000).toISOString()
         const res = await api.createPreRegistration({
@@ -240,7 +292,7 @@ export function PreRegisterPage() {
             options={STATUS_OPTIONS}
           />
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => {}}>Exportar</Button>
+            <Button variant="secondary" onClick={exportData}>Exportar</Button>
           </div>
         </div>
 

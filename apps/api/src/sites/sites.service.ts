@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 
 @Injectable()
@@ -28,5 +28,23 @@ export class SitesService {
         settings: data.settings as object | undefined,
       },
     })
+  }
+
+  async remove(id: string) {
+    await this.findOne(id)
+    const [visitors, devices, preRegs, logs] = await Promise.all([
+      this.prisma.visitor.count({ where: { siteId: id } }),
+      this.prisma.accessDevice.count({ where: { siteId: id } }),
+      this.prisma.preRegistration.count({ where: { siteId: id } }),
+      this.prisma.accessLog.count({ where: { siteId: id } }),
+    ])
+    if (visitors + devices + preRegs + logs > 0) {
+      throw new BadRequestException({
+        code: 'SITE_NOT_EMPTY',
+        message: 'La sede tiene datos asociados (visitantes, dispositivos, pre-registros o accesos). Elimínelos antes de borrar la sede.',
+      })
+    }
+    await this.prisma.site.delete({ where: { id } })
+    return { id }
   }
 }

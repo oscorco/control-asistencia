@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Building2, Shield, Bell, Database, Palette, Key, Trash2, Save, Globe } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { api } from '@/services/api'
 import { useAppStore } from '@/context/store'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -24,7 +25,7 @@ const TIMEZONES = [ {value:'America/Bogota',label:'Colombia (Bogotá)'},{value:'
 const RETENTION_OPTIONS = [ {value:'90',label:'90 días'},{value:'180',label:'180 días'},{value:'365',label:'1 año (Ley 1581)'},{value:'730',label:'2 años'},{value:'1095',label:'3 años'},{value:'2555',label:'7 años (Máx.)'} ]
 const sections = [ {id:'general',label:'General',icon:Building2},{id:'security',label:'Seguridad',icon:Shield},{id:'notifications',label:'Notificaciones',icon:Bell},{id:'compliance',label:'Cumplimiento Colombia',icon:Database},{id:'appearance',label:'Apariencia',icon:Palette},{id:'advanced',label:'Avanzado',icon:Key} ]
 
-function renderSection(section: string, form: any, saving: boolean) {
+function renderSection(section: string, form: any, saving: boolean, onDeleteSite: () => void) {
   switch (section) {
     case 'general':
       return (
@@ -117,8 +118,8 @@ function renderSection(section: string, form: any, saving: boolean) {
                     label="Período retención"
                     options={RETENTION_OPTIONS}
                     error={form.formState.errors.dataRetentionDays?.message}
-                    value={field.value}
-                    onChange={v => field.onChange(v)}
+                    value={String(field.value)}
+                    onChange={v => field.onChange(Number(v))}
                   />
                 )}
               />
@@ -209,7 +210,7 @@ function renderSection(section: string, form: any, saving: boolean) {
                   <p className="font-medium text-surface-900">Eliminar Sede</p>
                   <p className="text-sm text-surface-500">Elimina permanentemente todos los datos. Irreversible.</p>
                 </div>
-                <Button variant="danger" onClick={() => {}}>Eliminar Sede</Button>
+                <Button type="button" variant="danger" onClick={onDeleteSite}>Eliminar Sede</Button>
               </div>
             </div>
           </CardContent>
@@ -220,8 +221,21 @@ function renderSection(section: string, form: any, saving: boolean) {
   }
 }
 
+const buildValues = (site: any) => ({
+  name: site.name, address: site.address, city: site.city, timezone: site.timezone,
+  requirePhoto: site.settings?.requirePhoto ?? true,
+  requireDocument: site.settings?.requireDocument ?? true,
+  maxVisitDurationHours: site.settings?.maxVisitDurationHours ?? 8,
+  autoCheckoutEnabled: site.settings?.autoCheckoutEnabled ?? true,
+  autoCheckoutTime: site.settings?.autoCheckoutTime ?? '18:00',
+  dataRetentionDays: site.settings?.dataRetentionDays ?? 365,
+  notifyHostOnArrival: site.settings?.notifyHostOnArrival ?? true,
+  notifyHostOnDeparture: site.settings?.notifyHostOnDeparture ?? true,
+  badgePrintingEnabled: site.settings?.badgePrintingEnabled ?? true,
+})
+
 export function SettingsPage() {
-  const { currentSite, setCurrentSite, sites } = useAppStore()
+  const { currentSite, setCurrentSite, sites, setSites } = useAppStore()
   const [activeSection, setActiveSection] = useState('general')
   const [saving, setSaving] = useState(false)
 
@@ -232,13 +246,51 @@ export function SettingsPage() {
       autoCheckoutEnabled: z.boolean(), autoCheckoutTime: z.string().min(1), dataRetentionDays: z.number().min(30).max(2555),
       notifyHostOnArrival: z.boolean(), notifyHostOnDeparture: z.boolean(), badgePrintingEnabled: z.boolean(),
     })),
-    defaultValues: currentSite?.settings || { requirePhoto:true, requireDocument:true, maxVisitDurationHours:8, autoCheckoutEnabled:true, autoCheckoutTime:'18:00', dataRetentionDays:365, notifyHostOnArrival:true, notifyHostOnDeparture:true, badgePrintingEnabled:true },
+    defaultValues: currentSite ? buildValues(currentSite) : {},
   })
 
+  // Recarga el formulario al cambiar de sede.
+  useEffect(() => { if (currentSite) form.reset(buildValues(currentSite)) }, [currentSite?.id])
+
   const handleSave = async (data: any) => {
-    if(!currentSite) return
+    if (!currentSite) return
     setSaving(true)
-    try { await new Promise(r=>setTimeout(r,1000)); const updated={...currentSite, name:data.name, address:data.address, city:data.city, timezone:data.timezone, settings:data}; setCurrentSite(updated); toast.success('Configuración guardada') } catch { toast.error('Error guardando') } finally { setSaving(false) }
+    try {
+      const settings = {
+        ...currentSite.settings,
+        requirePhoto: data.requirePhoto,
+        requireDocument: data.requireDocument,
+        maxVisitDurationHours: data.maxVisitDurationHours,
+        autoCheckoutEnabled: data.autoCheckoutEnabled,
+        autoCheckoutTime: data.autoCheckoutTime,
+        dataRetentionDays: data.dataRetentionDays,
+        notifyHostOnArrival: data.notifyHostOnArrival,
+        notifyHostOnDeparture: data.notifyHostOnDeparture,
+        badgePrintingEnabled: data.badgePrintingEnabled,
+      }
+      const res = await api.updateSite(currentSite.id, { name: data.name, address: data.address, city: data.city, timezone: data.timezone, settings })
+      if (res.success && res.data) {
+        setCurrentSite(res.data)
+        setSites(sites.map(s => (s.id === res.data!.id ? res.data! : s)))
+        toast.success('Configuración guardada')
+      } else {
+        toast.error(res.error?.message || 'Error guardando')
+      }
+    } catch { toast.error('Error guardando') } finally { setSaving(false) }
+  }
+
+  const handleDeleteSite = async () => {
+    if (!currentSite) return
+    if (!window.confirm(`¿Eliminar la sede "${currentSite.name}"? Esta acción no se puede deshacer.`)) return
+    const res = await api.deleteSite(currentSite.id)
+    if (res.success) {
+      const remaining = sites.filter(s => s.id !== currentSite.id)
+      setSites(remaining)
+      setCurrentSite(remaining[0] || null)
+      toast.success('Sede eliminada')
+    } else {
+      toast.error(res.error?.message || 'No se pudo eliminar la sede')
+    }
   }
 
   if(!currentSite) return <div className="flex flex-col items-center justify-center h-64 text-center"><h2 className="text-2xl font-bold text-surface-900 mb-2">Seleccione una sede</h2><p className="text-surface-500">Use el menú lateral</p></div>
@@ -253,7 +305,7 @@ export function SettingsPage() {
         <aside className="lg:col-span-1"><Card><nav className="p-2" aria-label="Secciones"><ul className="space-y-1">{sections.map(sec => (<li key={sec.id}><button onClick={()=>setActiveSection(sec.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-surface-600 hover:bg-surface-100 hover:text-surface-900" aria-current={activeSection===sec.id?'page':undefined}><sec.icon className="w-5 h-5 text-surface-400" />{sec.label}</button></li>))}</ul></nav></Card></aside>
         <div className="lg:col-span-3">
           <form onSubmit={form.handleSubmit(handleSave)} className="space-y-6">
-            {renderSection(activeSection, form, saving)}
+            {renderSection(activeSection, form, saving, handleDeleteSite)}
           </form>
         </div>
       </div>

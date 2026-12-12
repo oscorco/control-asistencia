@@ -1,13 +1,14 @@
 import { Bell, ChevronDown, Moon, Sun, Globe } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/context/store'
+import { api } from '@/services/api'
 import { cn } from '@/utils/cn'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 export function Header() {
-  const { currentUser, currentSite, notifications, language, markNotificationRead, toggleSidebar, logout } = useAppStore()
+  const { currentUser, currentSite, notifications, language, markNotificationRead, setNotifications, toggleSidebar, logout } = useAppStore()
   const [notificationOpen, setNotificationOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const navigate = useNavigate()
@@ -15,6 +16,18 @@ export function Header() {
   const handleLogout = () => {
     logout()
     navigate('/login', { replace: true })
+  }
+
+  const loadNotifications = async () => {
+    const res = await api.getNotifications()
+    if (res.success && res.data) setNotifications(res.data)
+  }
+
+  useEffect(() => { if (currentUser) loadNotifications() }, [currentUser?.id])
+
+  const handleMarkRead = async (id: string) => {
+    const res = await api.markNotificationRead(id)
+    if (res.success) markNotificationRead(id)
   }
 
   const unreadCount = notifications.filter(n => n.status === 'pending').length
@@ -41,7 +54,7 @@ export function Header() {
 
         <div className="flex items-center gap-2">
           <div className="relative hidden md:block">
-            <Button variant="ghost" size="sm" onClick={() => setNotificationOpen(true)} aria-label={`Notificaciones${unreadCount > 0 ? `, ${unreadCount} sin leer` : ''}`}>
+            <Button variant="ghost" size="sm" onClick={() => { setNotificationOpen(true); loadNotifications() }} aria-label={`Notificaciones${unreadCount > 0 ? `, ${unreadCount} sin leer` : ''}`}>
               <Bell className="w-5 h-5 text-surface-600" aria-hidden="true" />
               {unreadCount > 0 && (
                 <span className="absolute -top-1 -right-1 w-5 h-5 bg-danger-500 text-white text-xs font-medium rounded-full flex items-center justify-center">
@@ -137,11 +150,11 @@ export function Header() {
                       <p className="font-medium text-surface-900">{notification.subject}</p>
                       <p className="text-sm text-surface-600 mt-0.5">{notification.message}</p>
                       <p className="text-xs text-surface-400 mt-1">
-                        {new Date(notification.sentAt || notification.metadata?.createdAt as string || Date.now()).toLocaleString('es-CO')}
+                        {new Date(notification.createdAt || notification.sentAt || Date.now()).toLocaleString('es-CO')}
                       </p>
                     </div>
                     {notification.status === 'pending' && (
-                      <Button variant="ghost" size="sm" onClick={() => markNotificationRead(notification.id)} className="text-danger-600 hover:text-danger-700">
+                      <Button variant="ghost" size="sm" onClick={() => handleMarkRead(notification.id)} className="text-primary-600 hover:text-primary-700">
                         Marcar leída
                       </Button>
                     )}

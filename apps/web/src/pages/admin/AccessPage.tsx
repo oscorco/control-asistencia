@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { cn } from '@/utils/cn'
 
 const deviceSchema = z.object({ name: z.string().min(2), type: z.string().min(1), location: z.string().min(2), ipAddress: z.string().optional(), config: z.record(z.unknown()).optional() })
 type DeviceForm = z.infer<typeof deviceSchema>
@@ -128,6 +129,24 @@ export function AccessPage() {
   const [showDeviceModal, setShowDeviceModal] = useState(false)
   const [editingDevice, setEditingDevice] = useState<any | null>(null)
   const [activeTab, setActiveTab] = useState<'devices' | 'logs'>('devices')
+  const [deviceSearch, setDeviceSearch] = useState('')
+  const [deviceStatus, setDeviceStatus] = useState('')
+  const [logSearch, setLogSearch] = useState('')
+  const [logDirection, setLogDirection] = useState('')
+  const [logMethod, setLogMethod] = useState('')
+  const [logResult, setLogResult] = useState('')
+
+  const filteredDevices = devices.filter(d => {
+    const s = deviceSearch.toLowerCase()
+    const matchSearch = !s || d.name.toLowerCase().includes(s) || d.location.toLowerCase().includes(s) || (d.ipAddress || '').toLowerCase().includes(s)
+    return matchSearch && (!deviceStatus || d.status === deviceStatus)
+  })
+
+  const filteredLogs = accessLogs.filter(l => {
+    const s = logSearch.toLowerCase()
+    const matchSearch = !s || (l.deviceName || '').toLowerCase().includes(s) || (l.visitorId || '').toLowerCase().includes(s)
+    return matchSearch && (!logDirection || l.direction === logDirection) && (!logMethod || l.method === logMethod) && (logResult === '' || String(l.success) === logResult)
+  })
 
   const deviceForm = useForm<any>({ resolver: zodResolver(z.object({ name: z.string().min(2), type: z.string().min(1), location: z.string().min(2), ipAddress: z.string().optional(), config: z.record(z.unknown()).optional() })), defaultValues: { type: 'kiosk', config: {} } })
 
@@ -182,19 +201,18 @@ export function AccessPage() {
         {activeTab === 'devices' && <Button variant="primary" onClick={openCreateModal}><Plus className="w-4 h-4 mr-2" />Nuevo Dispositivo</Button>}
       </div>
       <div className="flex gap-4 mb-6" role="tablist">
-        <button role="tab" aria-selected={activeTab === 'devices'} onClick={() => setActiveTab('devices')} className="px-4 py-2 rounded-lg font-medium text-sm bg-primary-600 text-white">Dispositivos</button>
-        <button role="tab" aria-selected={activeTab === 'logs'} onClick={() => setActiveTab('logs')} className="px-4 py-2 rounded-lg font-medium text-sm bg-surface-100 text-surface-600 hover:bg-surface-200">Historial de Accesos</button>
+        <button role="tab" aria-selected={activeTab === 'devices'} onClick={() => setActiveTab('devices')} className={cn('px-4 py-2 rounded-lg font-medium text-sm', activeTab === 'devices' ? 'bg-primary-600 text-white' : 'bg-surface-100 text-surface-600 hover:bg-surface-200')}>Dispositivos</button>
+        <button role="tab" aria-selected={activeTab === 'logs'} onClick={() => setActiveTab('logs')} className={cn('px-4 py-2 rounded-lg font-medium text-sm', activeTab === 'logs' ? 'bg-primary-600 text-white' : 'bg-surface-100 text-surface-600 hover:bg-surface-200')}>Historial de Accesos</button>
       </div>
 
       {activeTab === 'devices' && (
         <>
           <Card padding="lg">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
-              <Input placeholder="Buscar dispositivo..." className="sm:col-span-2" />
-              <Select options={[{value:'',label:'Todos'},{value:'online',label:'En línea'},{value:'offline',label:'Fuera de línea'},{value:'error',label:'Error'}]} placeholder="Filtrar estado" />
+              <Input placeholder="Buscar dispositivo..." className="sm:col-span-2" value={deviceSearch} onChange={e => setDeviceSearch(e.target.value)} />
+              <Select value={deviceStatus} onChange={setDeviceStatus} options={[{value:'',label:'Todos'},{value:'online',label:'En línea'},{value:'offline',label:'Fuera de línea'},{value:'error',label:'Error'}]} placeholder="Filtrar estado" />
             </div>
-            <DeviceList devices={devices} onEdit={openEditModal} onDelete={deleteDevice} onTest={testConnection} />
-            <Pagination currentPage={1} totalPages={1} onPageChange={() => {}} pageSize={devices.length} totalItems={devices.length} />
+            <DeviceList devices={filteredDevices} onEdit={openEditModal} onDelete={deleteDevice} onTest={testConnection} />
           </Card>
           <DeviceFormModal isOpen={showDeviceModal} onClose={() => { setShowDeviceModal(false); setEditingDevice(null) }} onSubmit={handleSubmit} editingDevice={editingDevice} deviceForm={deviceForm} />
         </>
@@ -203,12 +221,12 @@ export function AccessPage() {
       {activeTab === 'logs' && (
         <Card padding="lg">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
-            <Input placeholder="Buscar..." />
-            <Select options={[{value:'',label:'Todos'},{value:'entry',label:'Entrada'},{value:'exit',label:'Salida'}]} placeholder="Dirección" />
-            <Select options={[{value:'',label:'Todos'},{value:'qr',label:'QR'},{value:'rfid',label:'RFID'},{value:'face',label:'Facial'},{value:'manual',label:'Manual'}]} placeholder="Método" />
-            <Select options={[{value:'',label:'Todos'},{value:'true',label:'Exitosos'},{value:'false',label:'Fallidos'}]} placeholder="Resultado" />
+            <Input placeholder="Buscar por dispositivo o visitante..." value={logSearch} onChange={e => setLogSearch(e.target.value)} />
+            <Select value={logDirection} onChange={setLogDirection} options={[{value:'',label:'Todos'},{value:'entry',label:'Entrada'},{value:'exit',label:'Salida'}]} placeholder="Dirección" />
+            <Select value={logMethod} onChange={setLogMethod} options={[{value:'',label:'Todos'},{value:'qr',label:'QR'},{value:'rfid',label:'RFID'},{value:'face',label:'Facial'},{value:'manual',label:'Manual'}]} placeholder="Método" />
+            <Select value={logResult} onChange={setLogResult} options={[{value:'',label:'Todos'},{value:'true',label:'Exitosos'},{value:'false',label:'Fallidos'}]} placeholder="Resultado" />
           </div>
-          <AccessLogsTable logs={accessLogs} loading={logsLoading} page={page} setPage={setPage} pageSize={pageSize} setPageSize={setPageSize} totalPages={totalPages} totalItems={totalItems} />
+          <AccessLogsTable logs={filteredLogs} loading={logsLoading} page={page} setPage={setPage} pageSize={pageSize} setPageSize={setPageSize} totalPages={totalPages} totalItems={totalItems} />
         </Card>
       )}
     </div>

@@ -3,7 +3,8 @@ import { Users, UserCheck, UserX, Clock, Building2, ChevronRight, Calendar } fro
 import { Link } from 'react-router-dom'
 import { format, subDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { api, formatDateTime } from '@/services/api'
+import { toast } from 'sonner'
+import { api } from '@/services/api'
 import { useAppStore } from '@/context/store'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
@@ -35,6 +36,23 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [dateFrom, setDateFrom] = useState(format(subDays(new Date(), 30), 'yyyy-MM-dd'))
   const [dateTo, setDateTo] = useState(format(new Date(), 'yyyy-MM-dd'))
+  const [showRange, setShowRange] = useState(false)
+
+  const applyRange = (from: string, to: string) => { setDateFrom(from); setDateTo(to); setShowRange(false) }
+  const rangePresets = [
+    { label: 'Hoy', from: format(new Date(), 'yyyy-MM-dd'), to: format(new Date(), 'yyyy-MM-dd') },
+    { label: 'Esta semana', from: format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'), to: format(endOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd') },
+    { label: 'Últimos 7 días', from: format(subDays(new Date(), 7), 'yyyy-MM-dd'), to: format(new Date(), 'yyyy-MM-dd') },
+    { label: 'Últimos 30 días', from: format(subDays(new Date(), 30), 'yyyy-MM-dd'), to: format(new Date(), 'yyyy-MM-dd') },
+    { label: 'Este mes', from: format(startOfMonth(new Date()), 'yyyy-MM-dd'), to: format(endOfMonth(new Date()), 'yyyy-MM-dd') },
+  ]
+
+  const handleCheckOut = async (visitorId: string) => {
+    if (!currentSite) return
+    const res = await api.checkOutVisitor(visitorId, currentSite.id)
+    if (res.success) { toast.success('Salida registrada'); loadRecentVisitors(); loadStats() }
+    else toast.error(res.error?.message || 'Error al registrar salida')
+  }
 
   useEffect(() => {
     if (currentSite) {
@@ -116,11 +134,23 @@ export function DashboardPage() {
           <p className="text-surface-500 mt-1">Vista general de la sede: {currentSite.name}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="secondary" onClick={() => {}}>
-            <Calendar className="w-4 h-4 mr-2" aria-hidden="true" />
-            {format(dateFrom, 'dd MMM', { locale: es })} - {format(dateTo, 'dd MMM', { locale: es })}
-            <ChevronRight className="w-4 h-4 ml-1" aria-hidden="true" />
-          </Button>
+          <div className="relative">
+            <Button variant="secondary" onClick={() => setShowRange(v => !v)}>
+              <Calendar className="w-4 h-4 mr-2" aria-hidden="true" />
+              {format(new Date(dateFrom), 'dd MMM', { locale: es })} - {format(new Date(dateTo), 'dd MMM', { locale: es })}
+              <ChevronRight className={cn('w-4 h-4 ml-1 transition-transform', showRange && 'rotate-90')} aria-hidden="true" />
+            </Button>
+            {showRange && (
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setShowRange(false)} aria-hidden="true" />
+                <div className="absolute right-0 mt-2 w-52 bg-white rounded-lg shadow-lg border border-surface-200 py-1 z-30">
+                  {rangePresets.map(p => (
+                    <button key={p.label} onClick={() => applyRange(p.from, p.to)} className="w-full px-4 py-2 text-left text-sm text-surface-700 hover:bg-surface-50">{p.label}</button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           <Link to="/admin/visitors">
             <Button variant="primary">Ver todos los visitantes</Button>
           </Link>
@@ -302,7 +332,7 @@ export function DashboardPage() {
               { key: 'actions', header: '', render: (row: any) => (
                 <div className="flex items-center gap-2">
                   {row.status === 'checked_in' && (
-                    <Button variant="ghost" size="sm" onClick={() => {}} aria-label={`Registrar salida de ${row.firstName} ${row.lastName}`}>
+                    <Button variant="ghost" size="sm" onClick={() => handleCheckOut(row.id)} aria-label={`Registrar salida de ${row.firstName} ${row.lastName}`}>
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
                     </Button>
                   )}

@@ -128,6 +128,7 @@ export type Notification = {
   message: string;
   status: 'pending' | 'sent' | 'failed';
   sentAt?: string;
+  createdAt?: string;
   metadata?: Record<string, unknown>;
 };
 
