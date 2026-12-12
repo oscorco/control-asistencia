@@ -50,7 +50,7 @@ const initialState = {
   preRegistrations: [],
   devices: [],
   notifications: [],
-  sidebarOpen: true,
+  sidebarOpen: false,
   kioskMode: false,
   language: 'es' as const,
 }
@@ -98,7 +98,6 @@ export const useAppStore = create<AppState>()(
         currentUser: state.currentUser,
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,
-        sidebarOpen: state.sidebarOpen,
         kioskMode: state.kioskMode,
         language: state.language,
       }),

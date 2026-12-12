@@ -53,7 +53,7 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="relative hidden md:block">
+          <div className="relative">
             <Button variant="ghost" size="sm" onClick={() => { setNotificationOpen(true); loadNotifications() }} aria-label={`Notificaciones${unreadCount > 0 ? `, ${unreadCount} sin leer` : ''}`}>
               <Bell className="w-5 h-5 text-surface-600" aria-hidden="true" />
               {unreadCount > 0 && (

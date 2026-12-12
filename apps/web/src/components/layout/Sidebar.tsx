@@ -7,7 +7,6 @@ import {
   Settings,
   Shield,
   LogOut,
-  Menu,
   X,
   Building2,
 } from 'lucide-react'
@@ -25,9 +24,12 @@ const navigation = [
 ]
 
 export function Sidebar() {
-  const { sidebarOpen, toggleSidebar, currentSite, sites, setCurrentSite, kioskMode, setKioskMode, logout } = useAppStore()
+  const { sidebarOpen, toggleSidebar, setSidebarOpen, currentSite, sites, setCurrentSite, kioskMode, setKioskMode, logout } = useAppStore()
   const location = useLocation()
   const navigate = useNavigate()
+
+  // En móvil el sidebar es un drawer: ciérralo al navegar o cambiar de sede.
+  const closeOnMobile = () => setSidebarOpen(false)
 
   const handleLogout = () => {
     logout()
@@ -37,19 +39,11 @@ export function Sidebar() {
   const handleSiteChange = (siteId: string) => {
     const site = sites.find(s => s.id === siteId)
     if (site) setCurrentSite(site)
+    closeOnMobile()
   }
 
   return (
     <>
-      <button
-        className="btn btn-ghost btn-sm lg:hidden fixed top-4 left-4 z-40"
-        onClick={toggleSidebar}
-        aria-label={sidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
-        aria-expanded={sidebarOpen}
-      >
-        {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-      </button>
-
       <aside
         className={cn(
           'fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-surface-200 transform transition-transform duration-300 ease-in-out flex flex-col',
@@ -78,6 +72,7 @@ export function Sidebar() {
                   <li key={item.name}>
                     <NavLink
                       to={item.href}
+                      onClick={closeOnMobile}
                       className={cn(
                         'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
                         isActive
@@ -124,7 +119,7 @@ export function Sidebar() {
 
           <div className="mt-6 pt-6 border-t border-surface-200">
             <button
-              onClick={() => setKioskMode(!kioskMode)}
+              onClick={() => { setKioskMode(!kioskMode); closeOnMobile() }}
               className={cn(
                 'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
                 kioskMode
