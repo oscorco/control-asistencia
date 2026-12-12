@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, Moon, Sun, Globe } from 'lucide-react'
+import { Bell, ChevronDown } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/context/store'
 import { api } from '@/services/api'
@@ -7,8 +7,15 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { useState, useEffect } from 'react'
 
+const ROLE_LABELS: Record<string, string> = {
+  admin: 'Administrador',
+  receptionist: 'Recepción',
+  security: 'Seguridad',
+  host: 'Anfitrión',
+}
+
 export function Header() {
-  const { currentUser, currentSite, notifications, language, markNotificationRead, setNotifications, toggleSidebar, logout } = useAppStore()
+  const { currentUser, currentSite, notifications, markNotificationRead, setNotifications, toggleSidebar, logout } = useAppStore()
   const [notificationOpen, setNotificationOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const navigate = useNavigate()
@@ -87,22 +94,8 @@ export function Header() {
                 <div className="px-4 py-2 border-b border-surface-100">
                   <p className="text-sm font-medium text-surface-900">{currentUser?.name}</p>
                   <p className="text-xs text-surface-500">{currentUser?.email}</p>
+                  {currentUser?.role && <p className="text-xs text-surface-400 mt-0.5 capitalize">{ROLE_LABELS[currentUser.role] || currentUser.role}</p>}
                 </div>
-                <button className="w-full px-4 py-2 text-left text-sm text-surface-600 hover:bg-surface-50 flex items-center gap-2">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                  Mi perfil
-                </button>
-                <button className="w-full px-4 py-2 text-left text-sm text-surface-600 hover:bg-surface-50 flex items-center gap-2">
-                  <Globe className="w-4 h-4" aria-hidden="true" />
-                  Idioma: {language === 'es' ? 'Español' : 'English'}
-                </button>
-                <button className="w-full px-4 py-2 text-left text-sm text-surface-600 hover:bg-surface-50 flex items-center gap-2">
-                  {language === 'es' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                  Tema: Sistema
-                </button>
-                <hr className="my-1 border-surface-100" />
                 <button onClick={handleLogout} className="w-full px-4 py-2 text-left text-sm text-danger-600 hover:bg-danger-50 flex items-center gap-2">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />

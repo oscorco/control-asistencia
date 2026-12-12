@@ -163,17 +163,6 @@ function renderSection(section: string, form: any, saving: boolean, onDeleteSite
                 <div><Button variant="secondary">Subir Logo</Button><p className="text-sm text-surface-500 mt-1">PNG/SVG, máx. 2MB, 1:1</p></div>
               </div>
             </div>
-            <div className="space-y-4">
-              <h4 className="font-medium text-surface-900">Idiomas Kiosco</h4>
-              <div className="flex flex-wrap gap-2">
-                {'es,en,pt'.split(',').map(l => (
-                  <label key={l} className="inline-flex items-center gap-2 px-3 py-1.5 bg-surface-100 rounded-lg text-sm cursor-pointer">
-                    <input type="checkbox" className="w-4 h-4 text-primary-600 rounded" defaultChecked={l==='es'} />
-                    <span className="text-surface-700">{l.toUpperCase()}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
           </CardContent>
           <CardFooter><Button type="submit" loading={saving}><Save className="w-4 h-4 mr-2" />Guardar</Button></CardFooter>
         </Card>
@@ -316,7 +305,7 @@ export function SettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <aside className="lg:col-span-1"><Card><nav className="p-2" aria-label="Secciones"><ul className="space-y-1">{sections.map(sec => (<li key={sec.id}><button onClick={()=>setActiveSection(sec.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-surface-600 hover:bg-surface-100 hover:text-surface-900" aria-current={activeSection===sec.id?'page':undefined}><sec.icon className="w-5 h-5 text-surface-400" />{sec.label}</button></li>))}</ul></nav></Card></aside>
         <div className="lg:col-span-3">
-          <form onSubmit={form.handleSubmit(handleSave)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(handleSave, () => toast.error('Revise los campos marcados en rojo antes de guardar'))} className="space-y-6">
             {renderSection(activeSection, form, saving, handleDeleteSite)}
           </form>
         </div>

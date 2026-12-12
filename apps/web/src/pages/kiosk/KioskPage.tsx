@@ -46,6 +46,7 @@ export function KioskPage() {
   const [showScanResult, setShowScanResult] = useState(false)
   const [currentTime, setCurrentTime] = useState(new Date())
   const videoRef = useRef<HTMLVideoElement>(null)
+  const scanIntervalRef = useRef<number | null>(null)
   const [scanning, setScanning] = useState(false)
 
   useEffect(()=>{const i=setInterval(()=>setCurrentTime(new Date()),1000);return()=>clearInterval(i)},[])
@@ -64,8 +65,19 @@ export function KioskPage() {
 
   const handleCheckOut=async(data:CheckOutForm)=>{if(!currentSite)return;setCheckingOut(true);try{const vRes=await api.getVisitors(currentSite.id,1,100);const found=vRes.data?.data.find((v:any)=>v.qrCode===data.qrCode&&v.status==='checked_in');if(!found)throw new Error('No se encontró un visitante activo con ese código');const res=await api.checkOutVisitor(found.id,currentSite.id);if(!res.success)throw new Error(res.error?.message||'No se pudo registrar la salida');toast.success(`Hasta luego ${res.data.firstName} ${res.data.lastName}`);checkOutMethods.reset();setScanResult({visitor:res.data,success:true,message:'Check-out exitoso'});setShowScanResult(true)}catch(e:any){toast.error(e.message||'Error');setScanResult({visitor:null,success:false,message:e.message});setShowScanResult(true)}finally{setCheckingOut(false)}}
 
-  const startScanning=async()=>{if(scanning)return;setScanning(true);try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});if(videoRef.current){videoRef.current.srcObject=stream;await videoRef.current.play()}}catch{toast.error('No se pudo acceder a la cámara');setScanning(false)}}
-  const stopScanning=()=>{if(videoRef.current?.srcObject){const s=videoRef.current.srcObject as MediaStream;s.getTracks().forEach(t=>t.stop());videoRef.current.srcObject=null}setScanning(false)}
+  // Autodetección de QR con BarcodeDetector (si el navegador lo soporta).
+  const startQrDetection=()=>{const Detector=(window as any).BarcodeDetector;if(!Detector){toast('Escaneo automático no disponible en este navegador. Puede ingresar el código manualmente.');return}
+    let detector:any;try{detector=new Detector({formats:['qr_code']})}catch{return}
+    scanIntervalRef.current=window.setInterval(async()=>{if(!videoRef.current)return;try{const codes=await detector.detect(videoRef.current);if(codes&&codes.length){const value=codes[0].rawValue as string;if(activeTab==='checkin')checkInMethods.setValue('qrCode',value);else checkOutMethods.setValue('qrCode',value);toast.success('Código detectado');stopScanning()}}catch{/* frame sin lectura */}},500)}
+
+  const startScanning=async()=>{if(scanning)return
+    const md=navigator.mediaDevices
+    if(!md||typeof md.getUserMedia!=='function'){toast.error('La cámara requiere una conexión segura (HTTPS). Ingrese el código manualmente.');return}
+    setScanning(true)
+    try{const stream=await md.getUserMedia({video:{facingMode:'environment'}});if(videoRef.current){videoRef.current.srcObject=stream;await videoRef.current.play();startQrDetection()}}
+    catch(e:any){const msg=e?.name==='NotAllowedError'?'Permiso de cámara denegado. Habilítelo o ingrese el código manualmente.':'No se pudo acceder a la cámara. Ingrese el código manualmente.';toast.error(msg);setScanning(false)}}
+
+  const stopScanning=()=>{if(scanIntervalRef.current){clearInterval(scanIntervalRef.current);scanIntervalRef.current=null}if(videoRef.current?.srcObject){const s=videoRef.current.srcObject as MediaStream;s.getTracks().forEach(t=>t.stop());videoRef.current.srcObject=null}setScanning(false)}
 
   useEffect(()=>{if(showScanResult){const t=setTimeout(()=>{setShowScanResult(false);setScanResult(null)},4000);return()=>clearTimeout(t)}},[showScanResult])
 

@@ -17,6 +17,7 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import QRCode from 'qrcode.react'
+import { copyToClipboard } from '@/utils/clipboard'
 
 const preRegSchema = z.object({
   visitorFirstName: z.string().min(2, 'Mínimo 2 caracteres'),
@@ -246,9 +247,10 @@ export function PreRegisterPage() {
     }
   }
 
-  const copyQrCode = (code: string) => {
-    navigator.clipboard.writeText(code)
-    toast.success('Código QR copiado')
+  const copyQrCode = async (code: string) => {
+    const ok = await copyToClipboard(code)
+    if (ok) toast.success('Código copiado')
+    else toast.error('No se pudo copiar automáticamente. Copie el código manualmente.')
   }
 
   const showQrModal = (preReg: any) => setQrModal({ open: true, preReg })
