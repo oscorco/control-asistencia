@@ -19,17 +19,19 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
 
     return (
       <div className={cn('flex items-start gap-3', className)}>
-        <div className="relative flex items-center">
+        <label htmlFor={switchId} className="relative inline-flex shrink-0 cursor-pointer items-center mt-0.5">
           <input
             ref={ref}
             type="checkbox"
             id={switchId}
-            className="peer h-5 w-5 cursor-pointer appearance-none rounded-full border-2 border-surface-300 bg-white transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 checked:border-primary-600 checked:bg-primary-600 checked:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform after:duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500 peer-focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="peer sr-only"
             onChange={handleChange}
             {...props}
           />
-        </div>
-        <div className="flex-1 min-w-0 pt-1">
+          <span className="h-6 w-11 rounded-full bg-surface-300 transition-colors duration-200 peer-checked:bg-primary-600 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500 peer-focus-visible:ring-offset-2 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed" />
+          <span className="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5" />
+        </label>
+        <div className="flex-1 min-w-0">
           <label htmlFor={switchId} className="font-medium text-surface-900 cursor-pointer">
             {label}
           </label>

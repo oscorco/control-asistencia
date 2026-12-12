@@ -1,4 +1,4 @@
-import { Fragment, ReactNode, useEffect, useRef } from 'react'
+import { ReactNode, useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import { Button } from './Button'
@@ -72,13 +72,11 @@ export function Modal({
   if (!isOpen) return null
 
   return (
-    <Fragment>
-      <div
-        className="modal-overlay animate-in"
-        onClick={handleOverlayClick}
-        role="presentation"
-        aria-hidden="true"
-      />
+    <div
+      className="modal-overlay animate-in"
+      onClick={handleOverlayClick}
+      role="presentation"
+    >
       <div
         ref={modalRef}
         className={cn('modal animate-in', sizeClasses[size])}
@@ -117,7 +115,7 @@ export function Modal({
         )}
         <div className="p-6">{children}</div>
       </div>
-    </Fragment>
+    </div>
   )
 }
 

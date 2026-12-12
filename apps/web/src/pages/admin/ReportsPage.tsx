@@ -106,7 +106,7 @@ export function ReportsPage() {
           {key:'document',header:'Documento',render:(r:any)=><p className="text-sm text-surface-600">{r.documentType} {r.documentNumber}</p>},
           {key:'host',header:'Anfitrión',render:(r:any)=><p className="text-sm text-surface-600">{r.hostName}</p>},
           {key:'purpose',header:'Motivo',render:(r:any)=><p className="text-sm text-surface-600 max-w-xs truncate">{r.purpose}</p>},
-          {key:'status',header:'Estado',render:(r:any)=>{const c:any={checked_in:'success',checked_out:'gray',pre_registered:'primary',expired:'warning',cancelled:'danger',denied:'danger'}; return <Badge variant={c[r.status]||'gray'}>{r.status}</Badge>}},
+          {key:'status',header:'Estado',render:(r:any)=>{const c:any={checked_in:'success',checked_out:'gray',pre_registered:'primary',expired:'warning',cancelled:'danger',denied:'danger'}; const l:any={checked_in:'Dentro',checked_out:'Salió',pre_registered:'Pre-registrado',expired:'Expirado',cancelled:'Cancelado',denied:'Denegado'}; return <Badge variant={c[r.status]||'gray'}>{l[r.status]||r.status}</Badge>}},
           {key:'checkIn',header:'Entrada',render:(r:any)=><p className="text-sm text-surface-600">{r.checkInAt?format(new Date(r.checkInAt),'HH:mm'):'-'}</p>},
           {key:'checkOut',header:'Salida',render:(r:any)=><p className="text-sm text-surface-600">{r.checkOutAt?format(new Date(r.checkOutAt),'HH:mm'):'-'}</p>},
           {key:'duration',header:'Duración',render:(r:any)=>{if(r.checkInAt&&r.checkOutAt){const m=Math.round((new Date(r.checkOutAt).getTime()-new Date(r.checkInAt).getTime())/60000);return <p className="text-sm text-surface-600">{m} min</p>}return <p className="text-sm text-surface-400">-</p>}},

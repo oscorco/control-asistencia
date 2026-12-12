@@ -150,8 +150,8 @@ function renderSection(section: string, form: any, saving: boolean, onDeleteSite
             <div className="space-y-4">
               <h4 className="font-medium text-surface-900">Tema de Colores</h4>
               <div className="grid grid-cols-5 gap-3">
-                {['primary','blue','emerald','violet','amber'].map(t => (
-                  <button key={t} type="button" className="h-12 rounded-lg border-2 border-surface-200 hover:border-surface-300" onClick={() => form.setValue('theme', t)} style={{backgroundColor:`var(--color-${t}-500)`}} />
+                {([['primary','bg-primary-500'],['blue','bg-blue-500'],['emerald','bg-emerald-500'],['violet','bg-violet-500'],['amber','bg-amber-500']] as const).map(([t,bg]) => (
+                  <button key={t} type="button" aria-label={`Tema ${t}`} onClick={() => form.setValue('theme', t)} className={`h-12 rounded-lg border-2 ${bg} transition-shadow ${form.watch('theme')===t ? 'border-surface-900 ring-2 ring-surface-900 ring-offset-2' : 'border-surface-200 hover:border-surface-300'}`} />
                 ))}
               </div>
             </div>
