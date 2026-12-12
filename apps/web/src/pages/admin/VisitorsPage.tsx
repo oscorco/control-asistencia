@@ -39,6 +39,8 @@ const DOCUMENT_TYPES = [
   { value: 'NIT', label: 'NIT (NIT)' },
   { value: 'TI', label: 'Tarjeta de Identidad (TI)' },
 ]
+const STATUS_LABELS: Record<string, string> = { checked_in: 'Dentro', checked_out: 'Salió', pre_registered: 'Pre-registrado', expired: 'Expirado', cancelled: 'Cancelado', denied: 'Denegado' }
+const STATUS_COLORS: Record<string, any> = { checked_in: 'success', checked_out: 'gray', pre_registered: 'primary', expired: 'warning', cancelled: 'danger', denied: 'danger' }
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Todos los estados' },
@@ -63,6 +65,7 @@ export function VisitorsPage() {
   const [visitorToDelete, setVisitorToDelete] = useState<any | null>(null)
   const [deletingVisitor, setDeletingVisitor] = useState(false)
   const [editingVisitor, setEditingVisitor] = useState<any | null>(null)
+  const [viewingVisitor, setViewingVisitor] = useState<any | null>(null)
 
   const formMethods = useForm<VisitorForm>({
     resolver: zodResolver(visitorSchema),
@@ -175,7 +178,7 @@ export function VisitorsPage() {
       })
       if (res.success && res.data) {
         const csv = [['ID', 'Nombre', 'Documento', 'Empresa', 'Anfitrión', 'Motivo', 'Estado', 'Entrada', 'Salida', 'Creado'],
-          ...res.data.data.map((v: any) => [v.id, `${v.firstName} ${v.lastName}`, `${v.documentType} ${v.documentNumber}`, v.company || '', v.hostName, v.purpose, v.status, v.checkInAt ? formatDateTime(v.checkInAt) : '', v.checkOutAt ? formatDateTime(v.checkOutAt) : '', formatDateTime(v.createdAt)])]
+          ...res.data.data.map((v: any) => [v.id, `${v.firstName} ${v.lastName}`, `${v.documentType} ${v.documentNumber}`, v.company || '', v.hostName, v.purpose, STATUS_LABELS[v.status] || v.status, v.checkInAt ? formatDateTime(v.checkInAt) : '', v.checkOutAt ? formatDateTime(v.checkOutAt) : '', formatDateTime(v.createdAt)])]
           .map(row => row.map(cell => `"${cell}"`).join(',')).join('\n')
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
         const link = document.createElement('a')
@@ -212,13 +215,10 @@ export function VisitorsPage() {
             { key: 'visitor', header: 'Visitante', render: (row: any) => <div className="flex items-center gap-3"><div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-600 font-medium">{row.firstName?.[0]}{row.lastName?.[0]}</div><div><p className="font-medium text-surface-900">{row.firstName} {row.lastName}</p><p className="text-sm text-surface-500">{row.company || 'Sin empresa'}</p><p className="text-xs text-surface-400">{row.documentType} {row.documentNumber}</p></div></div> },
             { key: 'host', header: 'Anfitrión', render: (row: any) => <div><p className="font-medium text-surface-900">{row.hostName}</p><p className="text-sm text-surface-500">{row.hostEmail}</p></div> },
             { key: 'purpose', header: 'Motivo', render: (row: any) => <p className="text-sm text-surface-600 max-w-xs truncate">{row.purpose}</p> },
-            { key: 'status', header: 'Estado', render: (row: any) => {
-              const colors: Record<string, any> = { checked_in: 'success', checked_out: 'gray', pre_registered: 'primary', expired: 'warning', cancelled: 'danger', denied: 'danger' }
-              return <Badge variant={colors[row.status] || 'gray'} dot>{row.status === 'checked_in' ? 'Dentro' : row.status === 'checked_out' ? 'Salió' : row.status === 'pre_registered' ? 'Pre-reg' : row.status}</Badge>
-            }},
+            { key: 'status', header: 'Estado', render: (row: any) => <Badge variant={STATUS_COLORS[row.status] || 'gray'} dot>{STATUS_LABELS[row.status] || row.status}</Badge> },
             { key: 'times', header: 'Horarios', render: (row: any) => <div className="text-sm"><p className="text-surface-600">Entrada: {row.checkInAt ? format(new Date(row.checkInAt), 'HH:mm', { locale: es }) : '-'}</p><p className="text-surface-600">Salida: {row.checkOutAt ? format(new Date(row.checkOutAt), 'HH:mm', { locale: es }) : '-'}</p></div> },
             { key: 'created', header: 'Registrado', render: (row: any) => <p className="text-sm text-surface-500">{format(new Date(row.createdAt), 'dd/MM/yyyy HH:mm', { locale: es })}</p> },
-            { key: 'actions', header: 'Acciones', render: (row: any) => <div className="flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => openEditModal(row)} aria-label={`Ver ${row.firstName} ${row.lastName}`}><Eye className="w-4 h-4" aria-hidden="true" /></Button><Button variant="ghost" size="sm" onClick={() => openEditModal(row)} aria-label={`Editar ${row.firstName} ${row.lastName}`}><Edit className="w-4 h-4" aria-hidden="true" /></Button>{row.status === 'checked_in' && <Button variant="ghost" size="sm" onClick={() => handleCheckOut(row.id)} className="text-warning-600 hover:text-warning-700" aria-label={`Registrar salida de ${row.firstName} ${row.lastName}`}><LogOut className="w-4 h-4" aria-hidden="true" /></Button>}<Button variant="ghost" size="sm" onClick={() => handleDelete(row)} className="text-danger-600 hover:text-danger-700" aria-label={`Eliminar ${row.firstName} ${row.lastName}`}><Trash2 className="w-4 h-4" aria-hidden="true" /></Button></div> },
+            { key: 'actions', header: 'Acciones', render: (row: any) => <div className="flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => setViewingVisitor(row)} aria-label={`Ver ${row.firstName} ${row.lastName}`}><Eye className="w-4 h-4" aria-hidden="true" /></Button><Button variant="ghost" size="sm" onClick={() => openEditModal(row)} aria-label={`Editar ${row.firstName} ${row.lastName}`}><Edit className="w-4 h-4" aria-hidden="true" /></Button>{row.status === 'checked_in' && <Button variant="ghost" size="sm" onClick={() => handleCheckOut(row.id)} className="text-warning-600 hover:text-warning-700" aria-label={`Registrar salida de ${row.firstName} ${row.lastName}`}><LogOut className="w-4 h-4" aria-hidden="true" /></Button>}<Button variant="ghost" size="sm" onClick={() => handleDelete(row)} className="text-danger-600 hover:text-danger-700" aria-label={`Eliminar ${row.firstName} ${row.lastName}`}><Trash2 className="w-4 h-4" aria-hidden="true" /></Button></div> },
           ]}
           data={visitors}
           keyExtractor={(row: any) => row.id}
@@ -283,6 +283,34 @@ export function VisitorsPage() {
         </form>
       </Modal>
       <ConfirmDialog isOpen={!!visitorToDelete} onClose={() => setVisitorToDelete(null)} onConfirm={confirmDelete} title="Eliminar visitante" message={`¿Eliminar a ${visitorToDelete?.firstName || ''} ${visitorToDelete?.lastName || ''}? Esta acción no se puede deshacer.`} confirmText="Eliminar" variant="danger" loading={deletingVisitor} />
+      <Modal isOpen={!!viewingVisitor} onClose={() => setViewingVisitor(null)} title="Detalle del Visitante" size="md">
+        {viewingVisitor && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-lg font-semibold text-surface-900">{viewingVisitor.firstName} {viewingVisitor.lastName}</p>
+                <p className="text-sm text-surface-500">{viewingVisitor.company || 'Sin empresa'}{viewingVisitor.position ? ` · ${viewingVisitor.position}` : ''}</p>
+              </div>
+              <Badge variant={STATUS_COLORS[viewingVisitor.status] || 'gray'} dot>{STATUS_LABELS[viewingVisitor.status] || viewingVisitor.status}</Badge>
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm border-t border-surface-200 pt-4">
+              <div><dt className="text-surface-500">Documento</dt><dd className="font-medium text-surface-900">{viewingVisitor.documentType} {viewingVisitor.documentNumber}</dd></div>
+              <div><dt className="text-surface-500">Teléfono</dt><dd className="font-medium text-surface-900">{viewingVisitor.phone || '—'}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-surface-500">Correo</dt><dd className="font-medium text-surface-900 break-all">{viewingVisitor.email || '—'}</dd></div>
+              <div><dt className="text-surface-500">Anfitrión</dt><dd className="font-medium text-surface-900">{viewingVisitor.hostName}</dd></div>
+              <div><dt className="text-surface-500">Badge</dt><dd className="font-medium text-surface-900">{viewingVisitor.badgeNumber || '—'}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-surface-500">Motivo</dt><dd className="font-medium text-surface-900">{viewingVisitor.purpose}</dd></div>
+              <div><dt className="text-surface-500">Entrada</dt><dd className="font-medium text-surface-900">{viewingVisitor.checkInAt ? formatDateTime(viewingVisitor.checkInAt) : '—'}</dd></div>
+              <div><dt className="text-surface-500">Salida</dt><dd className="font-medium text-surface-900">{viewingVisitor.checkOutAt ? formatDateTime(viewingVisitor.checkOutAt) : '—'}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-surface-500">Registrado</dt><dd className="font-medium text-surface-900">{formatDateTime(viewingVisitor.createdAt)}</dd></div>
+            </dl>
+            <div className="flex justify-end gap-3 pt-4 border-t border-surface-200">
+              <Button variant="secondary" onClick={() => setViewingVisitor(null)}>Cerrar</Button>
+              <Button onClick={() => { const v = viewingVisitor; setViewingVisitor(null); openEditModal(v); }}>Editar</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

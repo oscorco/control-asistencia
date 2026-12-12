@@ -50,6 +50,10 @@ const STATUS_OPTIONS = [
   { value: 'expired', label: 'Expirados' },
   { value: 'cancelled', label: 'Cancelados' },
 ]
+const preRegStatusLabel = (p: any): string => {
+  const ds = isPast(new Date(p.expiresAt)) && p.status === 'pending' ? 'expired' : p.status
+  return ({ pending: 'Pendiente', used: 'Usado', expired: 'Expirado', cancelled: 'Cancelado' } as Record<string, string>)[ds] || ds
+}
 
 export function PreRegisterPage() {
   const { currentSite, currentUser } = useAppStore()
@@ -162,7 +166,7 @@ export function PreRegisterPage() {
         p.purpose,
         formatDateTime(p.expectedAt),
         formatDateTime(p.expiresAt),
-        p.status,
+        preRegStatusLabel(p),
         p.qrCode,
       ]),
     ]

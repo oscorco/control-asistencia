@@ -22,6 +22,7 @@ const REPORT_TYPES = [
 ]
 const EXPORT_FORMATS = [ { value: 'csv', label: 'CSV' }, { value: 'pdf', label: 'PDF' } ]
 const PAGE_SIZES = [{value:'10',label:'10'},{value:'20',label:'20'},{value:'50',label:'50'}]
+const STATUS_LABELS:Record<string,string> = {checked_in:'Dentro',checked_out:'Salió',pre_registered:'Pre-registrado',expired:'Expirado',cancelled:'Cancelado',denied:'Denegado'}
 
 export function ReportsPage() {
   const { currentSite } = useAppStore()
@@ -53,7 +54,7 @@ export function ReportsPage() {
 
   const handleExport = async () => {
     if(!currentSite) return
-    try { const res = await api.getVisitors(currentSite.id, 1, 10000, {dateFrom, dateTo}); if(res.success && res.data){ if(exportFormat==='csv'){ const csv=[['Fecha','Visitante','Documento','Empresa','Anfitrión','Motivo','Estado','Entrada','Salida','Duración'],...res.data.data.map((v:any)=>[formatDateTime(v.createdAt),`${v.firstName} ${v.lastName}`,`${v.documentType} ${v.documentNumber}`,v.company||'',v.hostName,v.purpose,v.status,v.checkInAt?formatDateTime(v.checkInAt):'',v.checkOutAt?formatDateTime(v.checkOutAt):'',v.checkInAt&&v.checkOutAt?Math.round((new Date(v.checkOutAt).getTime()-new Date(v.checkInAt).getTime())/60000):''])].map(r=>r.map(c=>`"${c}"`).join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const link=document.createElement('a'); link.href=URL.createObjectURL(blob); link.download=`reporte-${currentSite.name}-${dateFrom}-${dateTo}.csv`; link.click(); } else { toast.info('PDF próximamente') } toast.success('Exportado') } } catch(error){ toast.error('Error al exportar') }
+    try { const res = await api.getVisitors(currentSite.id, 1, 10000, {dateFrom, dateTo}); if(res.success && res.data){ if(exportFormat==='csv'){ const csv=[['Fecha','Visitante','Documento','Empresa','Anfitrión','Motivo','Estado','Entrada','Salida','Duración'],...res.data.data.map((v:any)=>[formatDateTime(v.createdAt),`${v.firstName} ${v.lastName}`,`${v.documentType} ${v.documentNumber}`,v.company||'',v.hostName,v.purpose,STATUS_LABELS[v.status]||v.status,v.checkInAt?formatDateTime(v.checkInAt):'',v.checkOutAt?formatDateTime(v.checkOutAt):'',v.checkInAt&&v.checkOutAt?Math.round((new Date(v.checkOutAt).getTime()-new Date(v.checkInAt).getTime())/60000):''])].map(r=>r.map(c=>`"${c}"`).join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const link=document.createElement('a'); link.href=URL.createObjectURL(blob); link.download=`reporte-${currentSite.name}-${dateFrom}-${dateTo}.csv`; link.click(); } else { toast.info('PDF próximamente') } toast.success('Exportado') } } catch(error){ toast.error('Error al exportar') }
   }
 
   const chartColors = ['#0EA5E9','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#06B6D4']
