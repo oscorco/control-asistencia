@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Paleta primary por defecto (tema "primary"). applyTheme() en runtime
+   sobrescribe estas variables al cambiar de tema. Valores en canales RGB. */
+:root {
+  --primary-50: 224 242 254;
+  --primary-100: 186 230 253;
+  --primary-200: 125 211 252;
+  --primary-300: 56 189 248;
+  --primary-400: 14 165 233;
+  --primary-500: 2 132 199;
+  --primary-600: 3 105 161;
+  --primary-700: 7 89 133;
+  --primary-800: 12 74 110;
+  --primary-900: 8 47 73;
+}
+
 @layer base {
   * {
     @apply border-surface-200;

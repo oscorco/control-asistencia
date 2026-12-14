@@ -13,12 +13,14 @@ import { Switch } from '@/components/ui/Switch'
 import { Modal, ConfirmDialog } from '@/components/ui/Modal'
 import { toast } from 'sonner'
 import { cn } from '@/utils/cn'
+import { applyTheme, DEFAULT_THEME, THEME_PALETTES, type ThemeName } from '@/config/themes'
 
 const siteSettingsSchema = z.object({
   name: z.string().min(2), address: z.string().min(5), city: z.string().min(2), timezone: z.string().min(1),
   requirePhoto: z.boolean(), requireDocument: z.boolean(), maxVisitDurationHours: z.number().min(1).max(24),
   autoCheckoutEnabled: z.boolean(), autoCheckoutTime: z.string().min(1), dataRetentionDays: z.number().min(30).max(2555),
   notifyHostOnArrival: z.boolean(), notifyHostOnDeparture: z.boolean(), badgePrintingEnabled: z.boolean(),
+  theme: z.string(),
 })
 type SiteSettingsForm = z.infer<typeof siteSettingsSchema>
 
@@ -151,10 +153,11 @@ function renderSection(section: string, form: any, saving: boolean, onDeleteSite
             <div className="space-y-4">
               <h4 className="font-medium text-surface-900">Tema de Colores</h4>
               <div className="grid grid-cols-5 gap-3">
-                {([['primary','bg-primary-500'],['blue','bg-blue-500'],['emerald','bg-emerald-500'],['violet','bg-violet-500'],['amber','bg-amber-500']] as const).map(([t,bg]) => (
-                  <button key={t} type="button" aria-label={`Tema ${t}`} onClick={() => form.setValue('theme', t)} className={`h-12 rounded-lg border-2 ${bg} transition-shadow ${form.watch('theme')===t ? 'border-surface-900 ring-2 ring-surface-900 ring-offset-2' : 'border-surface-200 hover:border-surface-300'}`} />
+                {(['primary','blue','emerald','violet','amber'] as ThemeName[]).map((t) => (
+                  <button key={t} type="button" aria-label={`Tema ${t}`} onClick={() => { form.setValue('theme', t); applyTheme(t) }} style={{ backgroundColor: THEME_PALETTES[t][500] }} className={`h-12 rounded-lg border-2 transition-shadow ${form.watch('theme')===t ? 'border-surface-900 ring-2 ring-surface-900 ring-offset-2' : 'border-surface-200 hover:border-surface-300'}`} />
                 ))}
               </div>
+              <p className="text-sm text-surface-500">El color se aplica al guardar y se mantiene por sede.</p>
             </div>
             <div className="space-y-4">
               <h4 className="font-medium text-surface-900">Logo</h4>
@@ -224,6 +227,7 @@ const buildValues = (site: any) => ({
   notifyHostOnArrival: site.settings?.notifyHostOnArrival ?? true,
   notifyHostOnDeparture: site.settings?.notifyHostOnDeparture ?? true,
   badgePrintingEnabled: site.settings?.badgePrintingEnabled ?? true,
+  theme: site.settings?.theme ?? DEFAULT_THEME,
 })
 
 export function SettingsPage() {
@@ -267,12 +271,18 @@ export function SettingsPage() {
       requirePhoto: z.boolean(), requireDocument: z.boolean(), maxVisitDurationHours: z.number().min(1).max(24),
       autoCheckoutEnabled: z.boolean(), autoCheckoutTime: z.string().min(1), dataRetentionDays: z.number().min(30).max(2555),
       notifyHostOnArrival: z.boolean(), notifyHostOnDeparture: z.boolean(), badgePrintingEnabled: z.boolean(),
+      theme: z.string(),
     })),
     defaultValues: currentSite ? buildValues(currentSite) : {},
   })
 
   // Recarga el formulario al cambiar de sede.
   useEffect(() => { if (currentSite) form.reset(buildValues(currentSite)) }, [currentSite?.id])
+
+  // Al salir sin guardar, revierte una vista previa de tema no guardada.
+  useEffect(() => () => {
+    applyTheme((useAppStore.getState().currentSite?.settings as { theme?: string } | undefined)?.theme)
+  }, [])
 
   const handleSave = async (data: any) => {
     if (!currentSite) return
@@ -289,6 +299,7 @@ export function SettingsPage() {
         notifyHostOnArrival: data.notifyHostOnArrival,
         notifyHostOnDeparture: data.notifyHostOnDeparture,
         badgePrintingEnabled: data.badgePrintingEnabled,
+        theme: data.theme,
       }
       const res = await api.updateSite(currentSite.id, { name: data.name, address: data.address, city: data.city, timezone: data.timezone, settings })
       if (res.success && res.data) {

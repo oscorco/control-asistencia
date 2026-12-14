@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useAppStore } from '@/context/store'
 import { api } from '@/services/api'
 import { canAccess, firstAllowedRoute } from '@/config/permissions'
+import { applyTheme } from '@/config/themes'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { KioskLayout } from '@/components/layout/KioskLayout'
 import { LoginPage } from '@/pages/LoginPage'
@@ -81,6 +82,10 @@ function KioskProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  // Aplica el tema de color de la sede actual (o el por defecto).
+  const siteTheme = useAppStore(s => (s.currentSite?.settings as { theme?: string } | undefined)?.theme)
+  useEffect(() => { applyTheme(siteTheme) }, [siteTheme])
+
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
