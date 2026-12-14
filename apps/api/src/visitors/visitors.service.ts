@@ -3,9 +3,24 @@ import type { Prisma } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { AuditService } from '../audit/audit.service'
 import { NotificationsService } from '../notifications/notifications.service'
+import { MailService } from '../mail/mail.service'
 import { parsePage, paginate } from '../common/pagination'
 import { AuthUser } from '../common/current-user.decorator'
 import { CheckInDto, UpdateVisitorDto } from './dto'
+
+/** Formatea la hora de ingreso en la zona horaria de la sede. */
+function formatCheckInTime(date: Date | null, timeZone?: string | null): string {
+  const d = date ?? new Date()
+  try {
+    return new Intl.DateTimeFormat('es-CO', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: timeZone || 'America/Bogota',
+    }).format(d)
+  } catch {
+    return d.toISOString()
+  }
+}
 
 type ListQuery = {
   page?: string
@@ -23,6 +38,7 @@ export class VisitorsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly mail: MailService,
   ) {}
 
   async list(siteId: string, q: ListQuery) {
@@ -104,15 +120,32 @@ export class VisitorsService {
 
     const site = await this.prisma.site.findUnique({ where: { id: siteId } })
     const settings = (site?.settings ?? {}) as Record<string, unknown>
+    const siteName = site?.name ?? 'VisitApp'
+    const visitorName = `${visitor.firstName} ${visitor.lastName}`
     if (settings.notifyHostOnArrival) {
       await this.notifications.notify({
         type: 'visitor_arrived',
         recipientId: visitor.hostId,
         recipientEmail: visitor.hostEmail,
-        subject: `${visitor.firstName} ${visitor.lastName} ha llegado`,
-        message: `${visitor.firstName} ${visitor.lastName}${visitor.company ? ` (${visitor.company})` : ''} ingresó. Motivo: ${visitor.purpose}.`,
+        subject: `${visitorName} ha llegado`,
+        message: `${visitorName}${visitor.company ? ` (${visitor.company})` : ''} ingresó. Motivo: ${visitor.purpose}.`,
         metadata: { visitorId: visitor.id, badgeNumber: visitor.badgeNumber },
       })
+      // Aviso por correo al anfitrión (mismo interruptor que la notificación in-app).
+      void this.mail.sendHostArrival(visitor.hostEmail, {
+        hostName: visitor.hostName,
+        visitorName,
+        company: visitor.company,
+        purpose: visitor.purpose,
+        siteName,
+        badgeNumber: visitor.badgeNumber,
+        checkInTime: formatCheckInTime(visitor.checkInAt, site?.timezone),
+      })
+    }
+
+    // Correo al visitante con su QR para registrar la salida.
+    if (visitor.email && visitor.qrCode) {
+      void this.mail.sendVisitorQr(visitor.email, { visitorName, siteName, qrCode: visitor.qrCode })
     }
 
     return visitor

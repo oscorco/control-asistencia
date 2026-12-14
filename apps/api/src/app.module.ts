@@ -11,6 +11,7 @@ import { PreRegistrationsModule } from './preregistrations/preregistrations.modu
 import { AccessModule } from './access/access.module'
 import { StatsModule } from './stats/stats.module'
 import { NotificationsModule } from './notifications/notifications.module'
+import { MailModule } from './mail/mail.module'
 import { HealthController } from './health.controller'
 import { JwtAuthGuard } from './auth/jwt-auth.guard'
 import { RolesGuard } from './auth/roles.guard'
@@ -28,6 +29,7 @@ import { RolesGuard } from './auth/roles.guard'
     AccessModule,
     StatsModule,
     NotificationsModule,
+    MailModule,
   ],
   controllers: [HealthController],
   providers: [
