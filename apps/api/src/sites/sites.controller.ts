@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'
 import { SitesService } from './sites.service'
 import { Roles } from '../common/roles.decorator'
 
@@ -9,6 +9,12 @@ export class SitesController {
   @Get()
   findAll() {
     return this.sites.findAll()
+  }
+
+  @Post()
+  @Roles('admin')
+  create(@Body() body: Record<string, unknown>) {
+    return this.sites.create(body)
   }
 
   @Get(':id')

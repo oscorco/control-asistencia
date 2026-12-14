@@ -15,6 +15,36 @@ export class SitesService {
     return site
   }
 
+  async create(data: Record<string, unknown>) {
+    if (!data.name || !data.address || !data.city || !data.timezone) {
+      throw new BadRequestException({
+        code: 'VALIDATION',
+        message: 'Nombre, dirección, ciudad y zona horaria son obligatorios',
+      })
+    }
+    const defaultSettings = {
+      requirePhoto: true,
+      requireDocument: true,
+      maxVisitDurationHours: 8,
+      autoCheckoutEnabled: true,
+      autoCheckoutTime: '18:00',
+      dataRetentionDays: 365,
+      notifyHostOnArrival: true,
+      notifyHostOnDeparture: true,
+      badgePrintingEnabled: true,
+    }
+    return this.prisma.site.create({
+      data: {
+        name: data.name as string,
+        address: data.address as string,
+        city: data.city as string,
+        timezone: data.timezone as string,
+        accessControlEnabled: (data.accessControlEnabled as boolean | undefined) ?? true,
+        settings: (data.settings as object | undefined) ?? defaultSettings,
+      },
+    })
+  }
+
   async update(id: string, data: Record<string, unknown>) {
     await this.findOne(id)
     return this.prisma.site.update({

@@ -38,6 +38,10 @@ export const api = {
     return http<Site>(`/sites/${id}`)
   },
 
+  async createSite(data: Partial<Site>): Promise<ApiResponse<Site>> {
+    return http<Site>('/sites', { method: 'POST', body: JSON.stringify(data) })
+  },
+
   async updateSite(id: string, data: Partial<Site>): Promise<ApiResponse<Site>> {
     return http<Site>(`/sites/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
   },

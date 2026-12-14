@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Building2, Shield, Bell, Database, Palette, Key, Trash2, Save, Globe } from 'lucide-react'
+import { Building2, Shield, Bell, Database, Palette, Key, Trash2, Save, Globe, Plus } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Switch } from '@/components/ui/Switch'
-import { ConfirmDialog } from '@/components/ui/Modal'
+import { Modal, ConfirmDialog } from '@/components/ui/Modal'
 import { toast } from 'sonner'
 import { cn } from '@/utils/cn'
 
@@ -232,6 +232,34 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false)
   const [confirmDeleteSite, setConfirmDeleteSite] = useState(false)
   const [deletingSite, setDeletingSite] = useState(false)
+  const [showCreateSite, setShowCreateSite] = useState(false)
+  const [creatingSite, setCreatingSite] = useState(false)
+  const emptyNewSite = { name: '', address: '', city: '', timezone: 'America/Bogota' }
+  const [newSite, setNewSite] = useState(emptyNewSite)
+
+  const handleCreateSite = async () => {
+    if (!newSite.name.trim() || newSite.address.trim().length < 5 || !newSite.city.trim()) {
+      toast.error('Complete nombre, dirección (mín. 5 caracteres) y ciudad')
+      return
+    }
+    setCreatingSite(true)
+    try {
+      const res = await api.createSite(newSite)
+      if (res.success && res.data) {
+        setSites([...sites, res.data])
+        setCurrentSite(res.data)
+        toast.success('Sede creada')
+        setShowCreateSite(false)
+        setNewSite(emptyNewSite)
+      } else {
+        toast.error(res.error?.message || 'No se pudo crear la sede')
+      }
+    } catch {
+      toast.error('No se pudo crear la sede')
+    } finally {
+      setCreatingSite(false)
+    }
+  }
 
   const form = useForm<any>({
     resolver: zodResolver(z.object({
@@ -300,7 +328,10 @@ export function SettingsPage() {
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div><h1 className="text-2xl font-bold text-surface-900">Configuración</h1><p className="text-surface-500 mt-1">Gestione la configuración de: {currentSite.name}</p></div>
-        <Select value={currentSite.id} onChange={v => { const s = sites.find(x => x.id === v); if (s) setCurrentSite(s) }} options={sites.map(s => ({value: s.id, label: s.name}))} className="w-64" />
+        <div className="flex items-center gap-2">
+          <Select value={currentSite.id} onChange={v => { const s = sites.find(x => x.id === v); if (s) setCurrentSite(s) }} options={sites.map(s => ({value: s.id, label: s.name}))} className="w-56" />
+          <Button type="button" variant="secondary" onClick={() => setShowCreateSite(true)} className="whitespace-nowrap"><Plus className="w-4 h-4 mr-1" aria-hidden="true" />Nueva sede</Button>
+        </div>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <aside className="lg:col-span-1"><Card><nav className="p-2" aria-label="Secciones"><ul className="space-y-1">{sections.map(sec => (<li key={sec.id}><button onClick={()=>setActiveSection(sec.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-surface-600 hover:bg-surface-100 hover:text-surface-900" aria-current={activeSection===sec.id?'page':undefined}><sec.icon className="w-5 h-5 text-surface-400" />{sec.label}</button></li>))}</ul></nav></Card></aside>
@@ -311,6 +342,21 @@ export function SettingsPage() {
         </div>
       </div>
       <ConfirmDialog isOpen={confirmDeleteSite} onClose={() => setConfirmDeleteSite(false)} onConfirm={doDeleteSite} title="Eliminar sede" message={`¿Eliminar la sede "${currentSite?.name || ''}"? Esta acción no se puede deshacer.`} confirmText="Eliminar" variant="danger" loading={deletingSite} />
+
+      <Modal isOpen={showCreateSite} onClose={() => setShowCreateSite(false)} title="Nueva sede" description="Cree una nueva sede. Podrá ajustar el resto de opciones después de crearla." size="md">
+        <div className="space-y-4">
+          <Input label="Nombre" value={newSite.name} onChange={e => setNewSite(s => ({ ...s, name: e.target.value }))} placeholder="Sede Centro" />
+          <Input label="Dirección" value={newSite.address} onChange={e => setNewSite(s => ({ ...s, address: e.target.value }))} placeholder="Calle 10 # 5-20" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input label="Ciudad" value={newSite.city} onChange={e => setNewSite(s => ({ ...s, city: e.target.value }))} placeholder="Bogotá" />
+            <Select label="Zona horaria" options={TIMEZONES} value={newSite.timezone} onChange={v => setNewSite(s => ({ ...s, timezone: v }))} />
+          </div>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="secondary" onClick={() => setShowCreateSite(false)} disabled={creatingSite}>Cancelar</Button>
+            <Button variant="primary" onClick={handleCreateSite} loading={creatingSite}><Plus className="w-4 h-4 mr-1" aria-hidden="true" />Crear sede</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
