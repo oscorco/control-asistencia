@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Building2, Shield, Bell, Database, Palette, Key, Trash2, Save, Globe, Plus } from 'lucide-react'
+import { Building2, Shield, Bell, Database, Palette, Key, Trash2, Save, Globe, Plus, Mail } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -14,6 +14,7 @@ import { Modal, ConfirmDialog } from '@/components/ui/Modal'
 import { toast } from 'sonner'
 import { cn } from '@/utils/cn'
 import { applyTheme, DEFAULT_THEME, THEME_PALETTES, type ThemeName } from '@/config/themes'
+import { MailSettingsPanel } from './MailSettingsPanel'
 
 const siteSettingsSchema = z.object({
   name: z.string().min(2), address: z.string().min(5), city: z.string().min(2), timezone: z.string().min(1),
@@ -26,7 +27,7 @@ type SiteSettingsForm = z.infer<typeof siteSettingsSchema>
 
 const TIMEZONES = [ {value:'America/Bogota',label:'Colombia (Bogotá)'},{value:'America/Mexico_City',label:'México (CDMX)'},{value:'America/Argentina/Buenos_Aires',label:'Argentina (Buenos Aires)'},{value:'America/Lima',label:'Perú (Lima)'},{value:'America/Santiago',label:'Chile (Santiago)'},{value:'UTC',label:'UTC'} ]
 const RETENTION_OPTIONS = [ {value:'90',label:'90 días'},{value:'180',label:'180 días'},{value:'365',label:'1 año (Ley 1581)'},{value:'730',label:'2 años'},{value:'1095',label:'3 años'},{value:'2555',label:'7 años (Máx.)'} ]
-const sections = [ {id:'general',label:'General',icon:Building2},{id:'security',label:'Seguridad',icon:Shield},{id:'notifications',label:'Notificaciones',icon:Bell},{id:'compliance',label:'Cumplimiento Colombia',icon:Database},{id:'appearance',label:'Apariencia',icon:Palette},{id:'advanced',label:'Avanzado',icon:Key} ]
+const sections = [ {id:'general',label:'General',icon:Building2},{id:'security',label:'Seguridad',icon:Shield},{id:'notifications',label:'Notificaciones',icon:Bell},{id:'email',label:'Correo (SMTP)',icon:Mail},{id:'compliance',label:'Cumplimiento Colombia',icon:Database},{id:'appearance',label:'Apariencia',icon:Palette},{id:'advanced',label:'Avanzado',icon:Key} ]
 
 function renderSection(section: string, form: any, saving: boolean, onDeleteSite: () => void) {
   switch (section) {
@@ -325,9 +326,13 @@ export function SettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <aside className="lg:col-span-1"><Card><nav className="p-2" aria-label="Secciones"><ul className="space-y-1">{sections.map(sec => (<li key={sec.id}><button onClick={()=>setActiveSection(sec.id)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-surface-600 hover:bg-surface-100 hover:text-surface-900" aria-current={activeSection===sec.id?'page':undefined}><sec.icon className="w-5 h-5 text-surface-400" />{sec.label}</button></li>))}</ul></nav></Card></aside>
         <div className="lg:col-span-3">
-          <form onSubmit={form.handleSubmit(handleSave, () => toast.error('Revise los campos marcados en rojo antes de guardar'))} className="space-y-6">
-            {renderSection(activeSection, form, saving, handleDeleteSite)}
-          </form>
+          {activeSection === 'email' ? (
+            <MailSettingsPanel />
+          ) : (
+            <form onSubmit={form.handleSubmit(handleSave, () => toast.error('Revise los campos marcados en rojo antes de guardar'))} className="space-y-6">
+              {renderSection(activeSection, form, saving, handleDeleteSite)}
+            </form>
+          )}
         </div>
       </div>
       <ConfirmDialog isOpen={confirmDeleteSite} onClose={() => setConfirmDeleteSite(false)} onConfirm={doDeleteSite} title="Eliminar sede" message={`¿Eliminar la sede "${currentSite?.name || ''}"? Esta acción no se puede deshacer.`} confirmText="Eliminar" variant="danger" loading={deletingSite} />

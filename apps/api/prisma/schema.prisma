@@ -258,3 +258,17 @@ model AuditLog {
   @@index([resource])
   @@index([timestamp])
 }
+
+// Configuración global de correo saliente (SMTP). Fila única (id "default").
+// La contraseña se guarda cifrada (AES-256-GCM); nunca se devuelve al frontend.
+model MailConfig {
+  id        String   @id @default("default")
+  host      String?
+  port      Int      @default(587)
+  secure    Boolean  @default(false)
+  username  String?
+  password  String?  @db.Text
+  from      String?
+  enabled   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}

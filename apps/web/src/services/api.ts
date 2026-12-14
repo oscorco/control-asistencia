@@ -15,6 +15,34 @@ import type {
 } from '@/types'
 import { http, qs } from './http'
 
+export type MailConfigPublic = {
+  host: string
+  port: number
+  secure: boolean
+  username: string
+  from: string
+  enabled: boolean
+  hasPassword: boolean
+  source: 'db' | 'env' | 'none'
+}
+
+export type MailConfigInput = {
+  host?: string
+  port?: number
+  secure?: boolean
+  username?: string
+  password?: string
+  from?: string
+  enabled?: boolean
+}
+
+export type MailTestResult = {
+  delivered: boolean
+  source: 'db' | 'env' | 'none'
+  to: string
+  error?: string
+}
+
 /**
  * Capa de API: habla con el backend NestJS vía HTTP. Las firmas se mantienen
  * idénticas a la versión mock anterior, por lo que las páginas no cambian.
@@ -48,6 +76,18 @@ export const api = {
 
   async deleteSite(id: string): Promise<ApiResponse<{ id: string }>> {
     return http<{ id: string }>(`/sites/${id}`, { method: 'DELETE' })
+  },
+
+  async getMailConfig(): Promise<ApiResponse<MailConfigPublic>> {
+    return http<MailConfigPublic>('/mail/config')
+  },
+
+  async saveMailConfig(data: MailConfigInput): Promise<ApiResponse<MailConfigPublic>> {
+    return http<MailConfigPublic>('/mail/config', { method: 'PUT', body: JSON.stringify(data) })
+  },
+
+  async sendTestEmail(to: string): Promise<ApiResponse<MailTestResult>> {
+    return http<MailTestResult>('/mail/test', { method: 'POST', body: JSON.stringify({ to }) })
   },
 
   // --- Usuarios ---
