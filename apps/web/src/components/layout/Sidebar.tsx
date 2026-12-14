@@ -11,22 +11,27 @@ import {
   Building2,
 } from 'lucide-react'
 import { useAppStore } from '@/context/store'
+import { canAccess, canUseKiosk } from '@/config/permissions'
 import { cn } from '@/utils/cn'
 import { Button } from '@/components/ui/Button'
 
 const navigation = [
-  { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  { name: 'Visitantes', href: '/admin/visitors', icon: Users },
-  { name: 'Pre-registros', href: '/admin/preregister', icon: ClipboardList },
-  { name: 'Reportes', href: '/admin/reports', icon: BarChart3 },
-  { name: 'Control Accesos', href: '/admin/access', icon: Shield },
-  { name: 'Configuración', href: '/admin/settings', icon: Settings },
+  { name: 'Dashboard', href: '/admin', key: 'dashboard', icon: LayoutDashboard },
+  { name: 'Visitantes', href: '/admin/visitors', key: 'visitors', icon: Users },
+  { name: 'Pre-registros', href: '/admin/preregister', key: 'preregister', icon: ClipboardList },
+  { name: 'Reportes', href: '/admin/reports', key: 'reports', icon: BarChart3 },
+  { name: 'Control Accesos', href: '/admin/access', key: 'access', icon: Shield },
+  { name: 'Configuración', href: '/admin/settings', key: 'settings', icon: Settings },
 ]
 
 export function Sidebar() {
-  const { sidebarOpen, toggleSidebar, setSidebarOpen, currentSite, sites, setCurrentSite, kioskMode, setKioskMode, logout } = useAppStore()
+  const { sidebarOpen, toggleSidebar, setSidebarOpen, currentUser, currentSite, sites, setCurrentSite, kioskMode, setKioskMode, logout } = useAppStore()
   const location = useLocation()
   const navigate = useNavigate()
+
+  // Solo las secciones permitidas para el rol del usuario.
+  const visibleNavigation = navigation.filter((item) => canAccess(currentUser?.role, item.key))
+  const showKiosk = canUseKiosk(currentUser?.role)
 
   // En móvil el sidebar es un drawer: ciérralo al navegar o cambiar de sede.
   const closeOnMobile = () => setSidebarOpen(false)
@@ -66,7 +71,7 @@ export function Sidebar() {
         <div className="flex-1 overflow-y-auto p-4 space-y-1">
           <nav aria-label="Navegación principal">
             <ul className="space-y-1" role="list">
-              {navigation.map((item) => {
+              {visibleNavigation.map((item) => {
                 const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/')
                 return (
                   <li key={item.name}>
@@ -117,20 +122,22 @@ export function Sidebar() {
             </div>
           )}
 
-          <div className="mt-6 pt-6 border-t border-surface-200">
-            <button
-              onClick={() => { setKioskMode(!kioskMode); closeOnMobile() }}
-              className={cn(
-                'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-                kioskMode
-                  ? 'bg-primary-50 text-primary-700'
-                  : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900'
-              )}
-            >
-              <LayoutDashboard className={cn('w-5 h-5 flex-shrink-0', kioskMode ? 'text-primary-600' : 'text-surface-400')} aria-hidden="true" />
-              <span>{kioskMode ? 'Modo Admin' : 'Modo Kiosco'}</span>
-            </button>
-          </div>
+          {showKiosk && (
+            <div className="mt-6 pt-6 border-t border-surface-200">
+              <button
+                onClick={() => { setKioskMode(!kioskMode); closeOnMobile() }}
+                className={cn(
+                  'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                  kioskMode
+                    ? 'bg-primary-50 text-primary-700'
+                    : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900'
+                )}
+              >
+                <LayoutDashboard className={cn('w-5 h-5 flex-shrink-0', kioskMode ? 'text-primary-600' : 'text-surface-400')} aria-hidden="true" />
+                <span>{kioskMode ? 'Modo Admin' : 'Modo Kiosco'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="p-4 border-t border-surface-200">

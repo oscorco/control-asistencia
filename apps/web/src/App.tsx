@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAppStore } from '@/context/store'
 import { api } from '@/services/api'
+import { canAccess, firstAllowedRoute } from '@/config/permissions'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { KioskLayout } from '@/components/layout/KioskLayout'
 import { LoginPage } from '@/pages/LoginPage'
@@ -62,6 +63,16 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+// Protege una sección admin según el rol del usuario; si no tiene acceso,
+// lo envía a su primera sección permitida.
+function RoleRoute({ route, children }: { route: string; children: React.ReactNode }) {
+  const { currentUser } = useAppStore()
+  if (currentUser && !canAccess(currentUser.role, route)) {
+    return <Navigate to={`/admin/${firstAllowedRoute(currentUser.role)}`} replace />
+  }
+  return <>{children}</>
+}
+
 function KioskProtectedRoute({ children }: { children: React.ReactNode }) {
   const { currentSite, kioskMode } = useAppStore()
   if (!kioskMode) return <Navigate to="/admin" replace />
@@ -83,12 +94,12 @@ export default function App() {
         }
       >
         <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="visitors" element={<VisitorsPage />} />
-        <Route path="preregister" element={<PreRegisterPage />} />
-        <Route path="reports" element={<ReportsPage />} />
-        <Route path="access" element={<AccessPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="dashboard" element={<RoleRoute route="dashboard"><DashboardPage /></RoleRoute>} />
+        <Route path="visitors" element={<RoleRoute route="visitors"><VisitorsPage /></RoleRoute>} />
+        <Route path="preregister" element={<RoleRoute route="preregister"><PreRegisterPage /></RoleRoute>} />
+        <Route path="reports" element={<RoleRoute route="reports"><ReportsPage /></RoleRoute>} />
+        <Route path="access" element={<RoleRoute route="access"><AccessPage /></RoleRoute>} />
+        <Route path="settings" element={<RoleRoute route="settings"><SettingsPage /></RoleRoute>} />
       </Route>
 
       <Route
